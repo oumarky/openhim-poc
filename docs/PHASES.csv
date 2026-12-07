@@ -1,0 +1,13 @@
+phase,statut,debut_utc,fin_utc,interventions_humaines,erreurs,preuve
+0,Terminé,2026-12-07 01:10,2026-12-07 01:15,0,0,"Pré-vol OK: arm64, macOS Tahoe, Docker 4.89, RAM 7.75→16 GiB requis, AirPlay sur 5000/7000"
+1,Terminé,2026-12-07 01:15,2026-12-07 01:25,0,0,"Arborescence créée, .gitignore, .env.example, scripts/validate.sh (squelette), start/stop/backup/restore/reset.sh"
+2,À faire,,,,,
+3,À faire,,,,,
+4,À faire,,,,,
+5,À faire,,,,,
+6A,À faire,,,,,
+6B,À faire,,,,,
+6C,À faire,,,,,
+7,À faire,,,,,
+8,À faire,,,,,
+9,À faire,,,,,

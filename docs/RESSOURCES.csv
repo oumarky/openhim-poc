@@ -1,0 +1,7 @@
+service,ram_mesuree_go
+mongodb,
+openhim-core,
+openhim-console,
+hapi-fhir,
+dhis2,
+openmrs,
