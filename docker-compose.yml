@@ -1,0 +1,344 @@
+# =============================================================================
+# OpenHIM POC - Docker Compose v2
+# Architecture : MongoDB + OpenHIM Core + OpenHIM Console (+ profils optionnels)
+# Tous les ports publiés sur 127.0.0.1 uniquement
+# Versions épinglées dans .env (vérifiées ARM64 natif le 2026-12-07)
+# =============================================================================
+
+services:
+  # -----------------------------------------------------------------------------
+  # MongoDB 7.0 - Base de données principale
+  # -----------------------------------------------------------------------------
+  mongodb:
+    image: mongo:${MONGO_VERSION}
+    container_name: ${COMPOSE_PROJECT_NAME}-mongodb
+    hostname: mongodb
+    networks:
+      - openhim-net
+    environment:
+      - MONGO_INITDB_DATABASE=${MONGO_INITDB_DATABASE}
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+    ports:
+      - "127.0.0.1:27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')", "--quiet"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+    user: "999:999"  # mongodb user in official image
+
+  # -----------------------------------------------------------------------------
+  # OpenHIM Core v8.4.3 - Moteur d'interopérabilité
+  # -----------------------------------------------------------------------------
+  openhim-core:
+    image: jembi/openhim-core:${OPENHIM_CORE_VERSION}
+    container_name: ${COMPOSE_PROJECT_NAME}-core
+    hostname: openhim-core
+    networks:
+      - openhim-net
+    environment:
+      - NODE_ENV=${NODE_ENV}
+      - mongo_url=${OPENHIM_MONGO_URL}
+      - mongo_atnaUrl=${OPENHIM_MONGO_ATNA_URL}
+      - "api_port=8080"
+      - "api_https=true"
+      - "api_authenticationTypes=[\"token\", \"basic\", \"local\"]"
+      - "authentication_enableCustomTokenAuthentication=true"
+      - "authentication_tokenLifetime=3600"
+      - "mediator_hostname=openhim-core"
+      - "mediator_port=5000"
+      - "mediator_https_port=5001"
+      - "console_url=http://localhost:${OPENHIM_CONSOLE_PORT}"
+    ports:
+      - "127.0.0.1:${OPENHIM_CORE_API_PORT}:8080"
+      - "127.0.0.1:${OPENHIM_CHANNEL_HTTP_PORT}:5000"
+      - "127.0.0.1:${OPENHIM_CHANNEL_HTTPS_PORT}:5001"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -k -s https://localhost:8080/heartbeat || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.1'
+
+  # -----------------------------------------------------------------------------
+  # OpenHIM Console v1.18.2 - Interface d'administration
+  # Configuration via default.json monté (variables d'env selon version)
+  # -----------------------------------------------------------------------------
+  openhim-console:
+    image: jembi/openhim-console:${OPENHIM_CONSOLE_VERSION}
+    container_name: ${COMPOSE_PROJECT_NAME}-console
+    hostname: openhim-console
+    networks:
+      - openhim-net
+    environment:
+      - OPENHIM_CORE_MEDIATOR_HOSTNAME=localhost
+      - OPENHIM_MEDIATOR_API_PORT=${OPENHIM_CORE_API_PORT}
+    volumes:
+      - ./config/console-default.json:/usr/share/nginx/html/default.json:ro
+    ports:
+      - "127.0.0.1:${OPENHIM_CONSOLE_PORT}:80"
+    depends_on:
+      openhim-core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+        reservations:
+          memory: 64M
+          cpus: '0.05'
+
+  # -----------------------------------------------------------------------------
+  # HAPI FHIR v8.12.0-2 - Serveur FHIR (profil: hapi)
+  # -----------------------------------------------------------------------------
+  hapi-fhir:
+    image: hapiproject/hapi:${HAPI_FHIR_VERSION}
+    container_name: ${COMPOSE_PROJECT_NAME}-hapi-fhir
+    hostname: hapi-fhir
+    networks:
+      - openhim-net
+    environment:
+      - JAVA_OPTS=-Xms512m -Xmx1g
+    ports:
+      - "127.0.0.1:${HAPI_FHIR_PORT}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8080/fhir/metadata || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+    profiles:
+      - hapi
+
+  # -----------------------------------------------------------------------------
+  # DHIS2 2.41.0 - Plateau d'analyse de données (profil: dhis2)
+  # Nécessite PostgreSQL avec PostGIS
+  # -----------------------------------------------------------------------------
+  dhis2-db:
+    image: postgis/postgis:15-3.4
+    container_name: ${COMPOSE_PROJECT_NAME}-dhis2-db
+    hostname: dhis2-db
+    networks:
+      - openhim-net
+    environment:
+      - POSTGRES_DB=${DHIS2_DATABASE}
+      - POSTGRES_USER=${DHIS2_USERNAME}
+      - POSTGRES_PASSWORD=${DHIS2_DB_PASSWORD}
+    volumes:
+      - dhis2-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DHIS2_USERNAME} -d ${DHIS2_DATABASE}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+    profiles:
+      - dhis2
+
+  dhis2:
+    image: dhis2/core:${DHIS2_VERSION}
+    container_name: ${COMPOSE_PROJECT_NAME}-dhis2
+    hostname: dhis2
+    networks:
+      - openhim-net
+    environment:
+      - DHIS2_DATABASE_URL=jdbc:postgresql://dhis2-db:5432/${DHIS2_DATABASE}
+      - DHIS2_DATABASE_USERNAME=${DHIS2_USERNAME}
+      - DHIS2_DATABASE_PASSWORD=${DHIS2_DB_PASSWORD}
+      - DHIS2_SYSTEM_ADMIN_PASSWORD=${DHIS2_PASSWORD}
+      - JAVA_OPTS=-Xms2g -Xmx4g
+    ports:
+      - "127.0.0.1:${DHIS2_PORT}:8080"
+    depends_on:
+      dhis2-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8080/api/metadata || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 120s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+          cpus: '2.0'
+        reservations:
+          memory: 2G
+          cpus: '0.5'
+    profiles:
+      - dhis2
+
+  # -----------------------------------------------------------------------------
+  # OpenMRS O3 3.9.x - Dossier patient électronique (profil: openmrs)
+  # Architecture : Backend (API) + Gateway (frontend/nginx)
+  # -----------------------------------------------------------------------------
+  openmrs-db:
+    image: mysql:8.0
+    container_name: ${COMPOSE_PROJECT_NAME}-openmrs-db
+    hostname: openmrs-db
+    networks:
+      - openhim-net
+    environment:
+      - MYSQL_DATABASE=${OPENMRS_DATABASE}
+      - MYSQL_USER=${OPENMRS_USERNAME}
+      - MYSQL_PASSWORD=${OPENMRS_DB_PASSWORD}
+      - MYSQL_ROOT_PASSWORD=${OPENMRS_DB_PASSWORD}
+    volumes:
+      - openmrs-db-data:/var/lib/mysql
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u ${OPENMRS_USERNAME} -p${OPENMRS_DB_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.1'
+    profiles:
+      - openmrs
+
+  openmrs-backend:
+    image: openmrs/openmrs-reference-application-3-backend:${OPENMRS_O3_VERSION}
+    container_name: ${COMPOSE_PROJECT_NAME}-openmrs-backend
+    hostname: openmrs-backend
+    networks:
+      - openhim-net
+    environment:
+      - OPENMRS_DB_URL=jdbc:mysql://openmrs-db:3306/${OPENMRS_DATABASE}?createDatabaseIfNotExist=true&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true
+      - OPENMRS_DB_USERNAME=${OPENMRS_USERNAME}
+      - OPENMRS_DB_PASSWORD=${OPENMRS_DB_PASSWORD}
+      - OPENMRS_APP_CONTEXT_PATH=/openmrs
+      - JAVA_OPTS=-Xms1g -Xmx2g
+    depends_on:
+      openmrs-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8080/openmrs/ws/rest/v1/session || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 120s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 3G
+          cpus: '1.5'
+        reservations:
+          memory: 1G
+          cpus: '0.25'
+    profiles:
+      - openmrs
+
+  openmrs-gateway:
+    image: openmrs/openmrs-reference-application-3-gateway:${OPENMRS_O3_VERSION}
+    container_name: ${COMPOSE_PROJECT_NAME}-openmrs-gateway
+    hostname: openmrs-gateway
+    networks:
+      - openhim-net
+    environment:
+      - BACKEND_URL=http://openmrs-backend:8080/openmrs
+      - FRONTEND_URL=http://localhost:${OPENMRS_PORT}
+    ports:
+      - "127.0.0.1:${OPENMRS_PORT}:80"
+    depends_on:
+      - openmrs-backend
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:80/ || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.25'
+        reservations:
+          memory: 128M
+          cpus: '0.05'
+    profiles:
+      - openmrs
+
+# -----------------------------------------------------------------------------
+# Réseau dédié
+# -----------------------------------------------------------------------------
+networks:
+  openhim-net:
+    name: ${COMPOSE_PROJECT_NAME}-net
+    driver: bridge
+
+# -----------------------------------------------------------------------------
+# Volumes nommés (persistance)
+# -----------------------------------------------------------------------------
+volumes:
+  mongodb-data:
+    name: ${COMPOSE_PROJECT_NAME}-mongodb-data
+  mongodb-config:
+    name: ${COMPOSE_PROJECT_NAME}-mongodb-config
+  dhis2-db-data:
+    name: ${COMPOSE_PROJECT_NAME}-dhis2-db-data
+  openmrs-db-data:
+    name: ${COMPOSE_PROJECT_NAME}-openmrs-db-data

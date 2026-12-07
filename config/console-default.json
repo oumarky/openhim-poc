@@ -1,0 +1,22 @@
+{
+  "openhim-core": {
+    "host": "localhost",
+    "port": 8080,
+    "protocol": "https",
+    "verifyCert": false
+  },
+  "openhim-console": {
+    "host": "localhost",
+    "port": 9000,
+    "protocol": "http"
+  },
+  "mediator": {
+    "host": "localhost",
+    "port": 5000,
+    "httpsPort": 5001
+  },
+  "authentication": {
+    "username": "root@openhim.org",
+    "password": ""
+  }
+}
