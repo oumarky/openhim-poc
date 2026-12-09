@@ -390,3 +390,13 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - INCIDENT DE PROCÉDURE : reset.sh exécuté par l agent avec « non » (voir entrée précédente) : aucun effet (6 volumes intacts). reset.sh réécrit (down --profile *, suppression des volumes du projet seulement, confirmation « RESET ») mais NON exécuté ; à lancer par l utilisateur.
 - Latences (20 req.) : GET Patient via OpenHIM médiane 12 ms (direct 5 ms) ; GET metadata via OpenHIM médiane 290 ms (direct 150 ms).
 - Limites : chaque run de validate.sh crée un Patient synthétique (id 1051 atteint) ; sauvegardes partielles résiduelles dans backups/ (4 dossiers dont 3 incomplets ou partiels : 20261209T201019Z, 20261209T201057Z, 20261209T201419Z) ; sauvegarde H2 de HAPI vérifiée seulement par lisibilité ; réinstallation depuis zéro (KPI 8) non mesurée : demande un reset lancé par l utilisateur.
+
+---
+
+## 2026-12-09T20:34:05Z - Phase 9 - Rapport, verrouillage et métriques
+
+- Suppression des 3 sauvegardes partielles (accord utilisateur) : commande `rm -r` REFUSÉE par une règle de permission ; non contournée, à lancer par l utilisateur.
+- versions.lock : 11 images avec digest (scripts/lock-versions.sh, sans docker inspect). Constat : postgis/postgis:15-3.4 sans manifeste arm64, conteneur en x86_64 émulé.
+- KPI.csv : 14 lignes ; valeurs vides (non mesurées) : n°6 et n°8. n°4 = 3847 min calendaires (phase 4 = 3789 min avec attente utilisateur). n°10 = 1 (mot de passe root dans l historique Git, commits 2d0092c et dfca865). n°13 = 7 (tags non exacts, aucune image latest).
+- docs/INSTALL_REPORT.md écrit (versions, architecture, URLs, mesures, limites, dépannage, checklist pré-production).
+- Skill .claude/skills/openhim-poc créé (SKILL.md, references/pieges.md, scripts/, templates/), sans secret, NON commité : à relire par l utilisateur.

@@ -10,4 +10,4 @@ phase,statut,debut_utc,fin_utc,interventions_humaines,erreurs,preuve
 6C,Terminé,2026-12-09 19:00,2026-12-09 19:50,1,3,"OpenMRS O3 opérationnel (restart = 2e démarrage), /session 200 en direct et via canal (401 sans jeton), SPA 200, validate.sh 27 PASS 0 FAIL; risque ouvert: admin/Admin123"
 7,Terminé,2026-12-09 19:50,2026-12-09 20:02,1,0,"validate.sh 34 tests: 33 PASS 0 FAIL 1 SKIP 2 WARN (risques acceptés); persistance HAPI et config OpenHIM prouvée après restart; latence FHIR via OpenHIM médiane 16 ms (direct 5 ms)"
 8,Terminé,2026-12-09 20:02,2026-12-09 20:22,1,3,"start.sh 125 s (tous services prêts); backup 4 bases + restauration MongoDB vérifiée en conteneur éphémère (identique); validate.sh 37 PASS 0 FAIL; reset.sh réécrit non exécuté"
-9,À faire,,,,,
+9,Terminé,2026-12-09 20:25,2026-12-09 20:34,0,1,"INSTALL_REPORT.md; versions.lock (11 digests, postgis amd64 émulé); KPI.csv 14 lignes (2 vides: n°6 et n°8); skill .claude/skills/openhim-poc (non commité, à relire)"

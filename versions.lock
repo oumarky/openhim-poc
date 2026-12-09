@@ -1,0 +1,16 @@
+# versions.lock - images réellement utilisées, verrouillées par digest
+# Généré le 2026-12-09T20:28:46Z par scripts/lock-versions.sh
+# Hôte : arm64 (Apple Silicon = linux/arm64) ; Docker 29.7.2 ; Compose 5.5.0
+# Format : <dépôt>@<digest>   # <tag> ; architecture
+# Utilisation : remplacer l'image du compose par <dépôt>@<digest> pour une réinstallation identique.
+busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec   # 1.37 ; arm64 natif
+dhis2/core@sha256:12de83100fd041ddd68a5fc96892c10e118dc3e7ec9985eb57bb9400c224f39c   # 2.41.0 ; arm64 natif
+hapiproject/hapi@sha256:0ff86aac4c7bd13a1ee226444a70263bb46ed1c28ef543c30a44f865b80ca04e   # v8.12.0-2 ; arm64 natif
+jembi/openhim-console@sha256:a5d60f57e97be88888d1c1acd845f9d99b837024bc89a654a99ce40b1e0505fc   # v1.18.2 ; arm64 natif
+jembi/openhim-core@sha256:56cbd38536acc88d479743404b25fcc1d58b53d0db91d0a512f647ded31e8e94   # v8.4.3 ; arm64 natif
+mongo@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1   # 7.0 ; arm64 natif
+mysql@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b   # 8.0 ; arm64 natif
+openmrs/openmrs-reference-application-3-backend@sha256:5b9f55157ac82a4e191b5f0ca366a904f5559725c1d3053a3eb29ad26dad893f   # 3.9.x ; arm64 natif
+openmrs/openmrs-reference-application-3-frontend@sha256:78a9b545684947c44791caeab0add097fac4621c6e8cc5a592f1b99de71a3a74   # 3.9.x ; arm64 natif
+openmrs/openmrs-reference-application-3-gateway@sha256:c16596a419e85e4970d7692464935b308bd8619805b06b8a73d76bd6ece5cc6d   # 3.9.x ; arm64 natif
+postgis/postgis@sha256:3f4a5d48e0be9580ed70ed618cd039ce57bbb2dd113053d3836e28513f1f87cd   # 15-3.4 ; PAS de manifeste arm64 : exécuté en émulation amd64
