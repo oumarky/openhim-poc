@@ -1,0 +1,43 @@
+{
+  "Clients": [
+    {
+      "clientID": "client-test",
+      "name": "Client de test (POC)",
+      "organisation": "POC OpenHIM",
+      "roles": ["fhir-client"],
+      "customTokenID": "__CLIENT_TEST_TOKEN__"
+    }
+  ],
+  "Channels": [
+    {
+      "name": "HAPI FHIR",
+      "description": "Canal vers HAPI FHIR (R4). Le chemin de la requête est transmis tel quel : pas de route.path.",
+      "urlPattern": "^/fhir(/.*)?$",
+      "type": "http",
+      "methods": ["GET", "POST", "PUT", "DELETE"],
+      "authType": "private",
+      "allow": ["fhir-client"],
+      "whitelist": [],
+      "status": "enabled",
+      "timeout": 30000,
+      "requestBody": true,
+      "responseBody": true,
+      "autoRetryEnabled": false,
+      "routes": [
+        {
+          "name": "HAPI FHIR (primaire)",
+          "type": "http",
+          "host": "hapi-fhir",
+          "port": 8080,
+          "primary": true,
+          "secured": false,
+          "forwardAuthHeader": false,
+          "status": "enabled"
+        }
+      ]
+    }
+  ],
+  "Users": [],
+  "Mediators": [],
+  "ContactGroups": []
+}

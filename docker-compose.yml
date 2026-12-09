@@ -138,12 +138,10 @@ services:
       - JAVA_OPTS=-Xms512m -Xmx1g
     ports:
       - "127.0.0.1:${HAPI_FHIR_PORT}:8080"
+    # L'image hapiproject/hapi n'a ni shell ni curl : un healthcheck CMD-SHELL ne peut pas réussir.
+    # Santé vérifiée de l'extérieur (scripts/validate.sh : GET /fhir/metadata via le canal OpenHIM).
     healthcheck:
-      test: ["CMD-SHELL", "curl -s http://localhost:8080/fhir/metadata || exit 1"]
-      interval: 20s
-      timeout: 10s
-      retries: 10
-      start_period: 60s
+      disable: true
     restart: unless-stopped
     deploy:
       resources:

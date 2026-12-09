@@ -254,3 +254,25 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - Mot de passe root changé par l utilisateur dans .env (non lu par l agent). Connexion console avec le nouveau mot de passe à confirmer par l utilisateur.
 - Limites connues : certificat auto-signé ; rejectUnauthorized:false dans le healthcheck (local).
 - Hors périmètre Phase 4 : hapi-fhir unhealthy, openmrs-backend en starting (Phases 6A/6C).
+
+---
+
+## 2026-12-09T17:19:51Z - Phase 5 - Préparation (rien appliqué au core)
+
+- Inspection des fichiers config/ (valeurs masquées) : production.json et openhim-import.json sans secret ; dhis.conf contient 3 mots de passe -> ajouté au .gitignore ; console-default.json (déjà suivi) a un password vide.
+- config/openhim-import.json réécrit : clés Metadata en majuscules (Clients/Channels/...), canal HAPI FHIR seul, sans route.path (le core remplace tout le chemin si route.path est défini, router.js l.553), client-test avec customTokenID (marqueur __CLIENT_TEST_TOKEN__).
+- scripts/openhim-import.sh créé (POST /metadata, mot de passe via stdin de curl). NON exécuté, chmod +x et bash -n refusés par une règle de permissions.
+- .env.example : variable CLIENT_TEST_TOKEN ajoutée (sans valeur).
+- Constat : healthcheck HAPI impossible (image sans shell ni curl) ; service pourtant fonctionnel (/fhir/metadata répond).
+- En attente : accord pour ajouter CLIENT_TEST_TOKEN dans .env et pour que le script lise OPENHIM_ROOT_PASSWORD.
+
+## 2026-12-09T17:42:40Z - Phase 5 - VALIDÉE (canal HAPI FHIR)
+
+- `./scripts/openhim-import.sh` (POST /metadata) : HTTP 201, client-test et canal « HAPI FHIR » créés/mis à jour ; relance idempotente (Updated).
+- Test de bout en bout, canal HTTP hôte 15000 -> core 5000 -> hapi-fhir:8080 : jeton valide = 200 (0,96 s) ; sans jeton = 401 ; jeton invalide = 401 ; CapabilityStatement FHIR 4.0.1 reçu.
+- Journal des transactions (API /transactions) : GET /fhir/metadata statut Successful, client client-test.
+- Port hôte 5000 = AirPlay (Server: AirTunes) : confirmé, d où le remappage 15000.
+- INCIDENT : la réponse de POST /metadata contenait customTokenID et le script l affichait -> jeton apparu dans le chat. Script corrigé (réponse non affichée), jeton CLIENT_TEST_TOKEN régénéré dans .env et réimporté. Ancien jeton invalide.
+- Export : pas de GET /metadata (réinclurait le jeton) ; config/openhim-import.json (sans secret) fait foi.
+- Healthcheck HAPI désactivé dans le compose (image sans shell) ; non appliqué au conteneur (pas de volume : recréation = perte de données HAPI).
+- Limites : jeton en clair sur HTTP local ; DELETE autorisé sur le canal ; DHIS2/OpenMRS : canaux à créer en 6B/6C.

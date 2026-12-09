@@ -4,7 +4,7 @@ phase,statut,debut_utc,fin_utc,interventions_humaines,erreurs,preuve
 2,Terminé,2026-12-07 01:30,2026-12-07 01:40,0,0,"ARM64 vérifié 7 images, versions choisies, 12 secrets générés openssl rand -hex, .env chmod 600, COMMANDS_LOG.md WORK_LOG.md"
 3,Terminé,2026-12-07 01:40,2026-12-07 01:50,0,0,"docker-compose.yml complet (MongoDB, Core, Console, 3 profils), console-default.json, config -q OK, auto-revue checklist OK"
 4,Terminé,2026-12-07 02:05,2026-12-09 17:14,2,1,"Core healthy (healthcheck https corrigé), heartbeat 200, console 200, MongoDB ping ok, identifiants par défaut refusés (401), mot de passe root changé par l'utilisateur"
-5,À faire,,,,,
+5,Terminé,2026-12-09 17:19,2026-12-09 17:42,3,1,"Import /metadata OK (201, idempotent) ; canal HAPI via 15000: 200 avec jeton, 401 sans/invalide ; transaction Successful visible dans le journal ; jeton affiché par erreur puis régénéré"
 6A,À faire,,,,,
 6B,À faire,,,,,
 6C,À faire,,,,,

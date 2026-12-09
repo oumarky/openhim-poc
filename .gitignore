@@ -3,6 +3,9 @@
 .env.local
 *.env
 
+# Config contenant des mots de passe (DHIS2)
+config/dhis.conf
+
 # Sauvegardes et volumes
 backups/
 volumes/

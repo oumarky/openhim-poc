@@ -1,0 +1,9 @@
+{
+  "router": {
+    "externalHostname": "openhim-core",
+    "httpPort": 5000,
+    "httpsPort": 5001,
+    "timeout": 60000,
+    "kafkaBrokers": "localhost:9092"
+  }
+}
