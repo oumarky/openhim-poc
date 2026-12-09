@@ -295,3 +295,11 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - RAM mesurée (docker stats, stack complète démarrée) : mongodb 0,47 ; core 0,12 ; console 0,02 ; hapi-fhir 0,77 Go -> docs/RESSOURCES.csv. DHIS2/OpenMRS non mesurés (6B/6C).
 - validate.sh réécrit : 22 tests, 17 PASS, 4 SKIP (6B/6C/Phase 8), 1 FAIL = openmrs-backend unhealthy (voir 6C : il attend la base sur localhost:3306).
 - INCIDENT SÉCURITÉ : l ancien validate.sh contenait en dur le mot de passe root (clair l.115 + base64) et un mot de passe client-hapi ; commité en dfca865 (Phase 4). Mon scan ne couvrait ni les mots de passe courts ni le base64. Corrigé : secrets retirés du fichier, nouveau script scripts/check-secrets.sh (compare les valeurs de .env, clair + base64, aux fichiers suivis et à l historique). Historique non réécrit : décision utilisateur en attente. Le mot de passe root fait 8 caractères (faible) : rotation recommandée.
+
+---
+
+## 2026-12-09T18:41:32Z - Amélioration continue : garde-fou anti-secrets
+
+- Ajout de scripts/hooks/pre-commit (activé par `git config core.hooksPath scripts/hooks`) : refuse .env, backups/, config/dhis.conf, .claude/settings.local.json dans l index, et lance scripts/check-secrets.sh (valeurs de .env en clair et en base64).
+- Test : un fichier backups/test-hook.txt forcé dans l index (git add -f) -> commit bloqué ; fichier de test retiré.
+- Section « Leçons apprises » ajoutée à CLAUDE.md (non commitée : en attente de validation du diff par l utilisateur).

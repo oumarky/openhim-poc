@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Hook pre-commit : bloque tout commit qui contient un secret.
+# Activation (une fois par clone) : git config core.hooksPath scripts/hooks
+# 1) refuse certains chemins qui ne doivent jamais être versionnés ;
+# 2) compare les valeurs secrètes de .env (clair + base64) aux fichiers suivis et à l'index.
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+# 1) Chemins interdits (même avec `git add -f`)
+FORBIDDEN="$(git diff --cached --name-only --diff-filter=AM | grep -E '^(\.env$|\.env\.|backups/|config/dhis\.conf$|\.claude/settings\.local\.json$)' | grep -vE '^\.env\.example$' || true)"
+if [[ -n "$FORBIDDEN" ]]; then
+  echo "pre-commit: COMMIT BLOQUÉ, fichiers interdits dans l'index :" >&2
+  echo "$FORBIDDEN" | sed 's/^/  - /' >&2
+  echo "Retirer avec : git restore --staged <fichier>" >&2
+  exit 1
+fi
+
+# 2) Valeurs secrètes de .env
+if [[ ! -f .env ]]; then
+  echo "pre-commit: .env absent, vérification des valeurs secrètes ignorée (chemins interdits vérifiés)." >&2
+  exit 0
+fi
+if ! ./scripts/check-secrets.sh >&2; then
+  echo "pre-commit: COMMIT BLOQUÉ, un secret est présent dans les fichiers suivis ou indexés." >&2
+  exit 1
+fi
+exit 0
