@@ -4,7 +4,7 @@
       "clientID": "client-test",
       "name": "Client de test (POC)",
       "organisation": "POC OpenHIM",
-      "roles": ["fhir-client", "dhis2-client"],
+      "roles": ["fhir-client", "dhis2-client", "openmrs-client"],
       "customTokenID": "__CLIENT_TEST_TOKEN__"
     }
   ],
@@ -59,6 +59,33 @@
           "pathTransform": "s/^\\/dhis2//",
           "username": "admin",
           "password": "__DHIS2_ADMIN_PASSWORD__",
+          "primary": true,
+          "secured": false,
+          "forwardAuthHeader": false,
+          "status": "enabled"
+        }
+      ]
+    },
+    {
+      "name": "OpenMRS O3",
+      "description": "Canal vers OpenMRS O3 via sa gateway nginx (/openmrs/...). Chemin transmis tel quel : pas de route.path ni de pathTransform. Pas d'identifiants de route : seuls les endpoints publics (ex. /openmrs/ws/rest/v1/session) sont joignables tant que la décision sur le mot de passe admin n'est pas prise.",
+      "urlPattern": "^/openmrs(/.*)?$",
+      "type": "http",
+      "methods": ["GET", "POST", "PUT"],
+      "authType": "private",
+      "allow": ["openmrs-client"],
+      "whitelist": [],
+      "status": "enabled",
+      "timeout": 60000,
+      "requestBody": true,
+      "responseBody": true,
+      "autoRetryEnabled": false,
+      "routes": [
+        {
+          "name": "OpenMRS gateway (primaire)",
+          "type": "http",
+          "host": "openmrs-gateway",
+          "port": 80,
           "primary": true,
           "secured": false,
           "forwardAuthHeader": false,

@@ -133,7 +133,16 @@ dc=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -K - "$DHIS2_DIRECT/api/me" <<
 if [[ "$dc" == "401" ]]; then pass "DHIS2 identifiants PAR DÉFAUT refusés (admin/district)" "HTTP 401"
 else WARN=$((WARN+1)); echo "${YELLOW}[WARN]${NC} DHIS2 mot de passe PAR DÉFAUT encore actif (admin/district), HTTP $dc — risque accepté, à changer avant tout usage hors POC"; fi
 http_test "DHIS2 via canal: GET /dhis2/api/me (identifiants de route)" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/dhis2/api/me" "$AUTH_TOKEN" "$CHAN/dhis2/api/me"
-skip "OpenMRS O3 via canal OpenHIM" "Phase 6C non atteinte"
+OMRS_DIRECT="http://localhost:${OPENMRS_PORT:-8081}"
+http_test "OpenMRS direct (gateway) /openmrs/ws/rest/v1/session" 200 "curl $OMRS_DIRECT/openmrs/ws/rest/v1/session" "" "$OMRS_DIRECT/openmrs/ws/rest/v1/session"
+grep -q authenticated "$BODY" && pass "OpenMRS /session renvoie le JSON attendu" "champ authenticated présent" || fail "OpenMRS /session renvoie le JSON attendu" "champ authenticated absent" "curl $OMRS_DIRECT/openmrs/ws/rest/v1/session"
+http_test "OpenMRS via canal: GET /openmrs/ws/rest/v1/session" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/openmrs/ws/rest/v1/session" "$AUTH_TOKEN" "$CHAN/openmrs/ws/rest/v1/session"
+http_test "OpenMRS via canal sans jeton refusé" 401 "curl $CHAN/openmrs/ws/rest/v1/session" "" "$CHAN/openmrs/ws/rest/v1/session"
+http_test "OpenMRS interface O3 (SPA) via la gateway" 200 "curl -L $OMRS_DIRECT/openmrs/spa/home" "" -L "$OMRS_DIRECT/openmrs/spa/home"
+# Mot de passe par défaut PUBLIC d'OpenMRS : visible tant qu'il est actif (décision utilisateur attendue)
+oc=$(curl -s -m 15 -K - "$OMRS_DIRECT/openmrs/ws/rest/v1/session" <<<"user = \"admin:Admin123\"" | grep -oE '"authenticated" *: *(true|false)' || true)
+if [[ "$oc" == *false* ]]; then pass "OpenMRS identifiants PAR DÉFAUT refusés (admin/Admin123)" "authenticated:false"
+else WARN=$((WARN+1)); echo "${YELLOW}[WARN]${NC} OpenMRS mot de passe PAR DÉFAUT encore actif (admin/Admin123) — à changer ou à accepter explicitement"; fi
 
 # -----------------------------------------------------------------------------
 section "8. Mesures"

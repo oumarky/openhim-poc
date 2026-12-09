@@ -333,3 +333,26 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - Preuves : GET /dhis2/api/me via canal = 200 (identifiants de route), /dhis2/api/ping = 200 avec jeton, 401 sans jeton ; import idempotent (Updated).
 - validate.sh : 25 tests, 21 PASS, 1 FAIL (openmrs-backend unhealthy, 6C), 3 SKIP, 1 WARN (défaut DHIS2). Nouveau statut WARN pour un risque accepté.
 - Limites : pas de compte d intégration DHIS2 dédié (superutilisateur dans la route), encryption.password non défini, /opt/dhis2/files sans volume.
+
+---
+
+## 2026-12-09T19:27:25Z - Phase 6C - OpenMRS - EN COURS (budget 30 min dépassé : arrêt et rapport)
+
+- Causes trouvées : (1) variables OPENMRS_DB_* non lues -> backend attendait localhost:3306 ; (2) la gateway nginx a http://frontend et http://backend:8080 codés en dur (BACKEND_URL/FRONTEND_URL du compose étaient ignorés) et le service frontend manquait.
+- Corrections (docker-compose.yml, NON commité) : variables OMRS_CONFIG_* du compose officiel ; service openmrs-frontend ajouté ; alias réseau backend/frontend sur openhim-net ; volume openmrs-data ; healthcheck de la base sans mot de passe en ligne de commande ; MySQL 8.0 conservé (pas de suppression de volume).
+- INCIDENT RÉSEAU : un premier compose avec un second réseau (openmrs-net) a fait planifier à Compose 5.5.0 la suppression/recréation de openhim-poc-net ; Docker a refusé (8 conteneurs actifs) -> up interrompu, ancienne base OpenMRS arrêtée, rien de détruit. Vérifié par --dry-run : compose HEAD = pas de recréation ; compose avec openmrs-net = recréation ; compose à réseau unique = pas de recréation. Cause exacte non élucidée. Design à réseau unique retenu (la base OpenMRS est donc sur openhim-net, isolation perdue : limite connue).
+- État : db/frontend/gateway healthy, backend initialise (250 tables, 125% CPU), /session = 302 vers /openmrs/initialsetup, log « Filters cannot be added to context [/openmrs] as the context has been initialised ». Healthcheck backend corrigé dans le fichier (200 + JSON authenticated requis ; curl -f seul réussit sur un 302) mais pas encore appliqué : recréer pendant l initialisation serait risqué.
+- FAUX POSITIF constaté : backend « healthy » après 16 s alors que l installation tournait encore.
+- Non fait : canal OpenMRS dans OpenHIM, tests validate.sh OpenMRS, mesure RAM, changement du mot de passe admin OpenMRS (défaut Admin123 attendu), commit 6C.
+
+---
+
+## 2026-12-09T19:50:25Z - Phase 6C - OpenMRS O3 - VALIDÉE techniquement (décision mot de passe en attente)
+
+- Hypothèse H1 confirmée : `docker compose restart openmrs-backend` -> /openmrs/ws/rest/v1/session = 200 avec {"authenticated":false} après 112 s (2e démarrage ; 1er démarrage = installation automatique, redirection /openmrs/initialsetup).
+- Healthcheck backend appliqué (dry-run préalable : ni réseau ni volume touchés) : reste « starting » tant que /session n est pas 200 avec JSON, healthy à ~113 s. Ancien critère (curl -f seul) = faux positif sur un 302.
+- Canal « OpenMRS O3 » importé : ^/openmrs(/.*)?$, route openmrs-gateway:80, sans route.path ni pathTransform, rôle openmrs-client sur client-test, SANS identifiants de route.
+- validate.sh : 29 tests, 27 PASS, 0 FAIL, 2 SKIP (persistance HAPI sur option, redémarrage complet = Phase 8), 2 WARN (mots de passe par défaut DHIS2 accepté, OpenMRS en attente).
+- RAM mesurée : openmrs-backend 0,98 ; openmrs-db 0,64 ; frontend 0,003 ; gateway 0,008 Go. Somme de toute la stack ≈ 5,13 Go sur 19,5 Go alloués.
+- RISQUE OUVERT : OpenMRS admin/Admin123 (défaut public) ACTIF, décision de l utilisateur attendue (changer ou accepter explicitement comme pour DHIS2).
+- Limites : base OpenMRS sur openhim-net (réseau unique, isolation perdue) ; MYSQL_ROOT_PASSWORD identique au mot de passe applicatif ; MySQL 8.0 au lieu de MariaDB 10.11.7 (référence officielle), fonctionne ; réseau vide openhim-poc-openmrs-net résiduel (à supprimer sur accord) ; pas de route d identifiants vers OpenMRS donc seuls les endpoints publics sont joignables via le canal.

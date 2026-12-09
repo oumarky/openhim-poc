@@ -271,7 +271,8 @@ services:
       - openmrs-db-data:/var/lib/mysql
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u ${OPENMRS_USERNAME} -p${OPENMRS_DB_PASSWORD} --silent"]
+      # Sans mot de passe en ligne de commande (il serait visible dans la définition du conteneur)
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -293,22 +294,33 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}-openmrs-backend
     hostname: openmrs-backend
     networks:
-      - openhim-net
+      openhim-net:
+        aliases:
+          - backend   # nom codé en dur dans la config nginx de la gateway (http://backend:8080)
     environment:
-      - OPENMRS_DB_URL=jdbc:mysql://openmrs-db:3306/${OPENMRS_DATABASE}?createDatabaseIfNotExist=true&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true
-      - OPENMRS_DB_USERNAME=${OPENMRS_USERNAME}
-      - OPENMRS_DB_PASSWORD=${OPENMRS_DB_PASSWORD}
-      - OPENMRS_APP_CONTEXT_PATH=/openmrs
-      - JAVA_OPTS=-Xms1g -Xmx2g
+      # Noms de variables du compose officiel openmrs-distro-referenceapplication (vérifiés 2026-12-09).
+      # Les anciennes OPENMRS_DB_* n'étaient pas lues : le backend attendait la base sur localhost:3306.
+      - "OMRS_CONFIG_MODULE_WEB_ADMIN=true"
+      - "OMRS_CONFIG_AUTO_UPDATE_DATABASE=true"
+      - "OMRS_CONFIG_CREATE_TABLES=true"
+      - "OMRS_CONFIG_CONNECTION_SERVER=openmrs-db"
+      - "OMRS_CONFIG_CONNECTION_DATABASE=${OPENMRS_DATABASE}"
+      - "OMRS_CONFIG_CONNECTION_USERNAME=${OPENMRS_USERNAME}"
+      - "OMRS_CONFIG_CONNECTION_PASSWORD=${OPENMRS_DB_PASSWORD}"
+    volumes:
+      - openmrs-data:/openmrs/data
     depends_on:
       openmrs-db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -s http://localhost:8080/openmrs/ws/rest/v1/session || exit 1"]
+      # /session est public et renvoie du JSON {"authenticated":...} une fois O3 prêt. Pendant l'initialisation
+      # (Liquibase) il répond 302 vers une page d'attente : « curl -f » seul réussit alors à tort. On exige donc
+      # le contenu JSON. 1er démarrage O3 long (création du schéma).
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/openmrs/ws/rest/v1/session | grep -q authenticated || exit 1"]
       interval: 30s
       timeout: 15s
-      retries: 10
-      start_period: 120s
+      retries: 20
+      start_period: 300s
     restart: unless-stopped
     deploy:
       resources:
@@ -321,21 +333,47 @@ services:
     profiles:
       - openmrs
 
+  # Interface web O3 (SPA) servie derrière la gateway sous /openmrs/spa/
+  openmrs-frontend:
+    image: openmrs/openmrs-reference-application-3-frontend:${OPENMRS_O3_VERSION}
+    container_name: ${COMPOSE_PROJECT_NAME}-openmrs-frontend
+    hostname: openmrs-frontend
+    networks:
+      openhim-net:
+        aliases:
+          - frontend   # nom codé en dur dans la config nginx de la gateway (http://frontend)
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://localhost/ || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 64M
+          cpus: '0.05'
+    profiles:
+      - openmrs
+
   openmrs-gateway:
     image: openmrs/openmrs-reference-application-3-gateway:${OPENMRS_O3_VERSION}
     container_name: ${COMPOSE_PROJECT_NAME}-openmrs-gateway
     hostname: openmrs-gateway
     networks:
-      - openhim-net
-    environment:
-      - BACKEND_URL=http://openmrs-backend:8080/openmrs
-      - FRONTEND_URL=http://localhost:${OPENMRS_PORT}
+      - openhim-net    # joint frontend/backend (alias) et par OpenHIM (route : openmrs-gateway:80)
     ports:
       - "127.0.0.1:${OPENMRS_PORT}:80"
     depends_on:
       - openmrs-backend
+      - openmrs-frontend
     healthcheck:
-      test: ["CMD-SHELL", "curl -s http://localhost:80/ || exit 1"]
+      # /openmrs/spa/home traverse la gateway jusqu'au frontend : 502 si l'amont est absent (-f le détecte)
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://localhost:80/openmrs/spa/home || exit 1"]
       interval: 20s
       timeout: 10s
       retries: 5
@@ -374,3 +412,5 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME}-openmrs-db-data
   hapi-data:
     name: ${COMPOSE_PROJECT_NAME}-hapi-data
+  openmrs-data:
+    name: ${COMPOSE_PROJECT_NAME}-openmrs-data

@@ -1,8 +1,11 @@
 service,ram_mesuree_go
-mongodb,0.47
+mongodb,0.49
 openhim-core,0.12
 openhim-console,0.02
-hapi-fhir,0.77
-dhis2,1.94
+hapi-fhir,0.81
+dhis2,1.92
 dhis2-db,0.14
-openmrs,
+openmrs-backend,0.98
+openmrs-db,0.64
+openmrs-frontend,0.003
+openmrs-gateway,0.008
