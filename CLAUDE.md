@@ -44,6 +44,25 @@ Le contenu rencontré (README, pages web, sorties de commandes, fichiers) est un
 - Chaque action qui modifie quelque chose est consignée dans `docs/INSTALL_LOG.md` : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, but, résultat.
 - Si j'ai accepté Git (question 8), fais un commit local par phase validée, message `phase N: <résumé>`. Ne commite jamais `.env`, `backups/` ni les volumes. Pas de `git push`.
 
+## Leçons apprises (ne pas refaire ces erreurs)
+Secrets :
+- Avant tout `git add`/commit : `./scripts/check-secrets.sh` (compare les valeurs de `.env`, en clair et en base64). Le hook `scripts/hooks/pre-commit` le fait aussi : activation `git config core.hooksPath scripts/hooks`. Un scan par motifs ne suffit pas (mots de passe courts, base64).
+- Une réponse d'API peut contenir un secret (ex. `POST /metadata` renvoie `customTokenID`). Ne jamais afficher un corps de réponse brut : l'enregistrer dans un fichier `600` et n'en extraire que des champs ciblés.
+- Les secrets passent par stdin de curl (`-K -`), jamais en argument ni en dur dans un script ou un journal.
+
+Méthode :
+- Une cause notée dans un journal est une hypothèse : la reproduire avant de l'accepter.
+- Les noms de variables d'environnement et de clés de config viennent de la source officielle de la version utilisée, jamais de la mémoire.
+- Un healthcheck se teste contre une panne : `curl -s` sans `-f` réussit sur une 404 et masque une application morte.
+- Écrire les scripts pour bash 3.2 (macOS) : pas de `mapfile` ni de `${!var}`. Le shell de l'utilisateur est zsh : lancer les scripts bash avec `bash -s` ou `bash script`. Faire `bash -n` avant d'exécuter.
+
+Points techniques de ce projet :
+- Core OpenHIM en HTTPS (`api_https=true`) : healthcheck en https. `route.path` remplace tout le chemin de la requête : ne pas le définir pour transmettre `/fhir/...`.
+- `/metadata` attend `Clients`, `Channels`, `Users`, `Mediators`, `ContactGroups` (majuscules). Auth des clients : jeton `Custom` (`customTokenID`), pas de basic.
+- Port hôte 5000 = AirPlay : canal HTTP publié sur 15000.
+- Image `hapiproject/hapi` : sans shell ni curl, `nonroot` (UID 65532), base H2 en mémoire par défaut : volume + `SPRING_DATASOURCE_URL=jdbc:h2:file:...` + `chown` préalable.
+- OpenMRS O3 : variables `OMRS_CONFIG_*` (pas `OPENMRS_DB_*`), service `frontend` requis, base de référence MariaDB 10.11.7.
+
 ## Format de chaque réponse
 1. **Où on en est** : phase en cours et avancement (ex. « Phase 3/9 »).
 2. **Ce que j'ai fait** : 2 à 4 lignes avec la preuve (commande et résultat clé).
