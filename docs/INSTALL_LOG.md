@@ -303,3 +303,33 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - Ajout de scripts/hooks/pre-commit (activé par `git config core.hooksPath scripts/hooks`) : refuse .env, backups/, config/dhis.conf, .claude/settings.local.json dans l index, et lance scripts/check-secrets.sh (valeurs de .env en clair et en base64).
 - Test : un fichier backups/test-hook.txt forcé dans l index (git add -f) -> commit bloqué ; fichier de test retiré.
 - Section « Leçons apprises » ajoutée à CLAUDE.md (non commitée : en attente de validation du diff par l utilisateur).
+
+## 2026-12-09T18:47:42Z - CLAUDE.md : section Leçons apprises validée par l utilisateur
+
+- Commit du diff (+19 lignes) : règles secrets, méthode, pièges techniques du projet.
+- Phase 6B reprise ; accord utilisateur pour un script lisant DHIS2_DATABASE, DHIS2_USERNAME, DHIS2_DB_PASSWORD afin de générer config/dhis.conf (600, ignoré par Git). Pas d accord pour ALTER ROLE à ce stade.
+
+---
+
+## 2026-12-09T18:53:27Z - Phase 6B - DHIS2 - EN COURS (bloquée sur le mot de passe admin par défaut)
+
+- Cause de la panne initiale : DHIS2 ne pouvait pas s authentifier à PostgreSQL ; webapp morte, Tomcat répondait 404 partout ; ancien healthcheck `curl -s` restait « healthy ».
+- Correctifs : scripts/gen-dhis-conf.sh (lit DHIS2_DATABASE, DHIS2_USERNAME, DHIS2_DB_PASSWORD de .env, écrit config/dhis.conf en 600, ignoré par Git) ; dhis.conf monté sur /opt/dhis2/dhis.conf:ro ; variables DHIS2_DATABASE_* du compose supprimées (non confirmées par une source officielle) ; healthcheck `curl -fs /api/ping`.
+- Preuves : 307 tables créées dans PostgreSQL (3 avant), 0 erreur dans les logs, /api/ping = 200 (corps vide), version 2.41.0.1, healthy en 30 s.
+- Essai de healthcheck « corps = pong » : FAUX (ping renvoie 200 avec corps vide ; chemin inconnu = 302). Critère retenu : curl -f sur /api/ping.
+- Canal OpenHIM DHIS2 : urlPattern ^/dhis2(/.*)?$, pathTransform s/^\/dhis2// (formule lue dans router.js : / échappé par \/), rôle dhis2-client sur client-test. Tests : ping avec jeton 200, sans jeton 401, /dhis2/api/me sans identifiants DHIS2 = 302 (redirection login, attendu 401 : erreur de mon attente, routage prouvé), transactions /dhis2/* visibles.
+- RAM : dhis2 1,94 Go, dhis2-db 0,14 Go (RESSOURCES.csv).
+- validate.sh : 25 tests, 20 PASS, 2 FAIL (openmrs-backend unhealthy = 6C ; mot de passe admin/district DHIS2 encore actif), 3 SKIP.
+- BLOQUANT : mot de passe admin par défaut DHIS2 à changer par l utilisateur (UI). Commit impossible : identité Git (user.name/user.email) absente de la configuration.
+- Commande `env` tentée par erreur (interdite par les règles du projet) : refusée, non contournée.
+
+---
+
+## 2026-12-09T19:00:13Z - Phase 6B - DHIS2 - VALIDÉE avec RISQUE ACCEPTÉ
+
+- Décision utilisateur : DHIS2 conserve admin / district (mot de passe par défaut PUBLIC) pour ce POC. Contraire à la règle « aucun identifiant par défaut actif » : consigné comme RISQUE ACCEPTÉ ; atténuation : port publié uniquement sur 127.0.0.1:8085. À corriger avant tout usage hors POC (checklist pré-production). KPI « mots de passe par défaut encore actifs » : 1 (DHIS2).
+- Identité Git configurée par l utilisateur ; commits repris.
+- Canal DHIS2 : route avec username=admin et password issu de DHIS2_ADMIN_PASSWORD (.env, défaut « district ») substitué à l import (placeholder __DHIS2_ADMIN_PASSWORD__, rien en dur dans le JSON versionné).
+- Preuves : GET /dhis2/api/me via canal = 200 (identifiants de route), /dhis2/api/ping = 200 avec jeton, 401 sans jeton ; import idempotent (Updated).
+- validate.sh : 25 tests, 21 PASS, 1 FAIL (openmrs-backend unhealthy, 6C), 3 SKIP, 1 WARN (défaut DHIS2). Nouveau statut WARN pour un risque accepté.
+- Limites : pas de compte d intégration DHIS2 dédié (superutilisateur dans la route), encryption.password non défini, /opt/dhis2/files sans volume.

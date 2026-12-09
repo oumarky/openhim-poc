@@ -222,19 +222,20 @@ services:
     networks:
       - openhim-net
     environment:
-      - DHIS2_DATABASE_URL=jdbc:postgresql://dhis2-db:5432/${DHIS2_DATABASE}
-      - DHIS2_DATABASE_USERNAME=${DHIS2_USERNAME}
-      - DHIS2_DATABASE_PASSWORD=${DHIS2_DB_PASSWORD}
-      - DHIS2_SYSTEM_ADMIN_PASSWORD=${DHIS2_PASSWORD}
       - JAVA_OPTS=-Xms2g -Xmx4g
-      # DHIS2 reads config from env vars when no dhis.conf is present
+    volumes:
+      # Configuration DB : dhis.conf généré par scripts/gen-dhis-conf.sh (non versionné, chmod 600).
+      # Les variables DHIS2_DATABASE_* de l'ancien compose n'étaient confirmées par aucune source officielle.
+      - ./config/dhis.conf:/opt/dhis2/dhis.conf:ro
     ports:
       - "127.0.0.1:${DHIS2_PORT}:8080"
     depends_on:
       dhis2-db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -s http://localhost:8080/api/metadata || exit 1"]
+      # -f : échec sur HTTP >= 400. L'ancien « curl -s /api/metadata » réussissait même sur la 404 de
+      # Tomcat quand l'application web était arrêtée. /api/ping : 200 sans authentification (corps vide).
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://localhost:8080/api/ping || exit 1"]
       interval: 30s
       timeout: 15s
       retries: 10

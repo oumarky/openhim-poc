@@ -21,7 +21,7 @@ CONSOLE="http://localhost:${OPENHIM_CONSOLE_PORT:-9000}"
 ROOT_USER="${OPENHIM_ROOT_USER:-root@openhim.org}"
 
 GREEN=$'\033[0;32m'; RED=$'\033[0;31m'; YELLOW=$'\033[0;33m'; BLUE=$'\033[0;34m'; NC=$'\033[0m'
-TOTAL=0; PASS=0; FAIL=0; SKIP=0
+TOTAL=0; PASS=0; FAIL=0; SKIP=0; WARN=0
 BODY="$(mktemp)"; chmod 600 "$BODY"; trap 'rm -f "$BODY"' EXIT
 
 pass() { TOTAL=$((TOTAL+1)); PASS=$((PASS+1)); echo "${GREEN}[PASS]${NC} $1 — $2"; }
@@ -122,7 +122,17 @@ skip "Redémarrage complet de la stack" "Phase 8 non atteinte"
 # -----------------------------------------------------------------------------
 section "7. DHIS2 et OpenMRS (quand activés)"
 # -----------------------------------------------------------------------------
-skip "DHIS2 via canal OpenHIM" "Phase 6B non atteinte"
+DHIS2_DIRECT="http://localhost:${DHIS2_PORT:-8085}"
+http_test "DHIS2 direct /api/ping" 200 "curl $DHIS2_DIRECT/api/ping" "" "$DHIS2_DIRECT/api/ping"
+http_test "DHIS2 via canal: GET /dhis2/api/ping" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/dhis2/api/ping" "$AUTH_TOKEN" "$CHAN/dhis2/api/ping"
+http_test "DHIS2 via canal sans jeton refusé" 401 "curl $CHAN/dhis2/api/ping" "" "$CHAN/dhis2/api/ping"
+# Mot de passe par défaut PUBLIC de DHIS2 : doit être refusé une fois changé
+# RISQUE ACCEPTÉ par l'utilisateur (2026-12-09) : DHIS2 garde admin/district (POC local, 127.0.0.1).
+# Le test reste visible : WARN tant que le défaut est actif, PASS dès qu'il est refusé.
+dc=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -K - "$DHIS2_DIRECT/api/me" <<<"user = \"admin:district\"" || true)
+if [[ "$dc" == "401" ]]; then pass "DHIS2 identifiants PAR DÉFAUT refusés (admin/district)" "HTTP 401"
+else WARN=$((WARN+1)); echo "${YELLOW}[WARN]${NC} DHIS2 mot de passe PAR DÉFAUT encore actif (admin/district), HTTP $dc — risque accepté, à changer avant tout usage hors POC"; fi
+http_test "DHIS2 via canal: GET /dhis2/api/me (identifiants de route)" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/dhis2/api/me" "$AUTH_TOKEN" "$CHAN/dhis2/api/me"
 skip "OpenMRS O3 via canal OpenHIM" "Phase 6C non atteinte"
 
 # -----------------------------------------------------------------------------
@@ -133,7 +143,7 @@ echo "Latence GET /fhir/metadata via OpenHIM : ${LAT_MS:-?} ms"
 # -----------------------------------------------------------------------------
 echo
 echo "==============================================================================="
-echo "Total: $TOTAL | ${GREEN}PASS: $PASS${NC} | ${RED}FAIL: $FAIL${NC} | ${YELLOW}SKIP: $SKIP${NC}"
+echo "Total: $TOTAL | ${GREEN}PASS: $PASS${NC} | ${RED}FAIL: $FAIL${NC} | ${YELLOW}SKIP: $SKIP | WARN: $WARN${NC}"
 echo "==============================================================================="
 if   [[ $FAIL -gt 0 ]]; then echo "${RED}CERTAINS TESTS ONT ÉCHOUÉ${NC}"; exit 1
 elif [[ $PASS -eq 0 ]]; then echo "${YELLOW}AUCUN TEST EXÉCUTÉ${NC}"; exit 0

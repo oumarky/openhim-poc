@@ -20,7 +20,13 @@ ROOT_USER="${OPENHIM_ROOT_USER:-root@openhim.org}"
 
 # Remplace le marqueur par le jeton, dans un fichier temporaire protégé.
 TMP="$(mktemp)"; chmod 600 "$TMP"; trap 'rm -f "$TMP"' EXIT
-sed "s/__CLIENT_TEST_TOKEN__/${CLIENT_TEST_TOKEN}/" config/openhim-import.json > "$TMP"
+# Mot de passe du compte DHIS2 utilisé par la route (défaut public « district » : risque accepté, voir INSTALL_LOG).
+# Surcharger avec DHIS2_ADMIN_PASSWORD dans .env si le mot de passe DHIS2 est changé.
+DHIS2_ADMIN_PASSWORD="${DHIS2_ADMIN_PASSWORD:-district}"
+esc() { printf '%s' "$1" | sed -e 's/[\/&|]/\\&/g'; }   # protège / & | pour sed
+sed -e "s|__CLIENT_TEST_TOKEN__|$(esc "$CLIENT_TEST_TOKEN")|" \
+    -e "s|__DHIS2_ADMIN_PASSWORD__|$(esc "$DHIS2_ADMIN_PASSWORD")|" \
+    config/openhim-import.json > "$TMP"
 
 echo "POST ${API}/metadata"
 # La réponse de l'API contient les enregistrements complets (dont customTokenID) :

@@ -4,7 +4,7 @@
       "clientID": "client-test",
       "name": "Client de test (POC)",
       "organisation": "POC OpenHIM",
-      "roles": ["fhir-client"],
+      "roles": ["fhir-client", "dhis2-client"],
       "customTokenID": "__CLIENT_TEST_TOKEN__"
     }
   ],
@@ -29,6 +29,36 @@
           "type": "http",
           "host": "hapi-fhir",
           "port": 8080,
+          "primary": true,
+          "secured": false,
+          "forwardAuthHeader": false,
+          "status": "enabled"
+        }
+      ]
+    },
+    {
+      "name": "DHIS2",
+      "description": "Canal vers DHIS2 (servi à la racine /). Préfixe /dhis2 retiré par pathTransform (pas de route.path).",
+      "urlPattern": "^/dhis2(/.*)?$",
+      "type": "http",
+      "methods": ["GET", "POST", "PUT"],
+      "authType": "private",
+      "allow": ["dhis2-client"],
+      "whitelist": [],
+      "status": "enabled",
+      "timeout": 60000,
+      "requestBody": true,
+      "responseBody": true,
+      "autoRetryEnabled": false,
+      "routes": [
+        {
+          "name": "DHIS2 (primaire)",
+          "type": "http",
+          "host": "dhis2",
+          "port": 8080,
+          "pathTransform": "s/^\\/dhis2//",
+          "username": "admin",
+          "password": "__DHIS2_ADMIN_PASSWORD__",
           "primary": true,
           "secured": false,
           "forwardAuthHeader": false,

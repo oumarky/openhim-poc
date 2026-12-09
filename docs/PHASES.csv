@@ -6,7 +6,7 @@ phase,statut,debut_utc,fin_utc,interventions_humaines,erreurs,preuve
 4,Terminé,2026-12-07 02:05,2026-12-09 17:14,2,1,"Core healthy (healthcheck https corrigé), heartbeat 200, console 200, MongoDB ping ok, identifiants par défaut refusés (401), mot de passe root changé par l'utilisateur"
 5,Terminé,2026-12-09 17:19,2026-12-09 17:42,3,1,"Import /metadata OK (201, idempotent) ; canal HAPI via 15000: 200 avec jeton, 401 sans/invalide ; transaction Successful visible dans le journal ; jeton affiché par erreur puis régénéré"
 6A,Terminé,2026-12-09 17:51,2026-12-09 18:18,0,1,"HAPI persistant (H2 fichier + volume): Patient créé via canal (201), relu après redémarrage (200); RAM 0,77 Go; validate.sh 17 PASS; secret trouvé dans ancien validate.sh puis retiré"
-6B,À faire,,,,,
+6B,Terminé,2026-12-09 18:47,2026-12-09 19:00,2,3,"DHIS2 démarre (307 tables), /api/ping 200, canal OpenHIM: ping 200 avec jeton, /api/me 200 via identifiants de route, 401 sans jeton; RISQUE ACCEPTÉ: admin/district conservé"
 6C,À faire,,,,,
 7,À faire,,,,,
 8,À faire,,,,,

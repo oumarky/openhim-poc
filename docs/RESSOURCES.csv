@@ -3,5 +3,6 @@ mongodb,0.47
 openhim-core,0.12
 openhim-console,0.02
 hapi-fhir,0.77
-dhis2,
+dhis2,1.94
+dhis2-db,0.14
 openmrs,
