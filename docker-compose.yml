@@ -128,6 +128,25 @@ services:
   # -----------------------------------------------------------------------------
   # HAPI FHIR v8.12.0-2 - Serveur FHIR (profil: hapi)
   # -----------------------------------------------------------------------------
+  # Initialisation du volume HAPI : un volume nommé neuf appartient à root, or HAPI tourne en
+  # nonroot (UID 65532). Ce conteneur ne fait qu'un chown puis s'arrête (sans réseau).
+  hapi-init:
+    image: busybox:1.37
+    container_name: ${COMPOSE_PROJECT_NAME}-hapi-init
+    command: ["chown", "-R", "65532:65532", "/data/hapi"]
+    network_mode: none
+    volumes:
+      - hapi-data:/data/hapi
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    profiles:
+      - hapi
+
   hapi-fhir:
     image: hapiproject/hapi:${HAPI_FHIR_VERSION}
     container_name: ${COMPOSE_PROJECT_NAME}-hapi-fhir
@@ -136,6 +155,14 @@ services:
       - openhim-net
     environment:
       - JAVA_OPTS=-Xms512m -Xmx1g
+      # Par défaut l'image utilise jdbc:h2:mem (données perdues à chaque redémarrage).
+      # Base H2 sur fichier, dans le volume hapi-data, pour la persistance (POC mono-noeud).
+      - "SPRING_DATASOURCE_URL=jdbc:h2:file:/data/hapi/h2"
+    volumes:
+      - hapi-data:/data/hapi
+    depends_on:
+      hapi-init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${HAPI_FHIR_PORT}:8080"
     # L'image hapiproject/hapi n'a ni shell ni curl : un healthcheck CMD-SHELL ne peut pas réussir.
@@ -344,3 +371,5 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME}-dhis2-db-data
   openmrs-db-data:
     name: ${COMPOSE_PROJECT_NAME}-openmrs-db-data
+  hapi-data:
+    name: ${COMPOSE_PROJECT_NAME}-hapi-data

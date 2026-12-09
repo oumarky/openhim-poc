@@ -276,3 +276,22 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - Export : pas de GET /metadata (réinclurait le jeton) ; config/openhim-import.json (sans secret) fait foi.
 - Healthcheck HAPI désactivé dans le compose (image sans shell) ; non appliqué au conteneur (pas de volume : recréation = perte de données HAPI).
 - Limites : jeton en clair sur HTTP local ; DELETE autorisé sur le canal ; DHIS2/OpenMRS : canaux à créer en 6B/6C.
+
+---
+
+## 2026-12-09T17:51:29Z - Versionnement des fichiers non suivis
+
+- Scan secrets (hex>=32, motifs password/token) avant ajout : COMMANDS_LOG.md contenait 8 mots de passe de 48 caractères hex (clients, DHIS2, OpenMRS, bases) ; rédigés en [REDACTED]. Ma première rédaction ne visait que 64 caractères : corrigée.
+- Commit des docs/règles. dhis.conf et .claude/settings.local.json exclus par .gitignore.
+- Rappel : les mots de passe réels de .env restent à ne jamais afficher ; ceux des journaux sont à considérer comme exposés s il y a un partage du dépôt.
+
+---
+
+## 2026-12-09T18:18:30Z - Phase 6A - HAPI FHIR - VALIDÉE
+
+- Constat : HAPI utilisait jdbc:h2:mem (données perdues à chaque redémarrage). Image sans shell, nonroot (UID 65532).
+- Correctif (compose) : base H2 fichier (SPRING_DATASOURCE_URL=jdbc:h2:file:/data/hapi/h2) sur le volume nommé hapi-data ; service hapi-init (busybox:1.37, arm64, chown seul, network_mode none, cap_drop ALL + CHOWN) ; healthcheck HAPI désactivé. `docker compose up -d hapi-fhir` : hapi-init Exited (0), HAPI prêt en 92 s.
+- Preuve persistance : POST Patient via canal = 201 (id 1000), GET = 200 en 61 ms, `docker compose restart hapi-fhir`, GET Patient/1000 = 200 (famille Synthetique).
+- RAM mesurée (docker stats, stack complète démarrée) : mongodb 0,47 ; core 0,12 ; console 0,02 ; hapi-fhir 0,77 Go -> docs/RESSOURCES.csv. DHIS2/OpenMRS non mesurés (6B/6C).
+- validate.sh réécrit : 22 tests, 17 PASS, 4 SKIP (6B/6C/Phase 8), 1 FAIL = openmrs-backend unhealthy (voir 6C : il attend la base sur localhost:3306).
+- INCIDENT SÉCURITÉ : l ancien validate.sh contenait en dur le mot de passe root (clair l.115 + base64) et un mot de passe client-hapi ; commité en dfca865 (Phase 4). Mon scan ne couvrait ni les mots de passe courts ni le base64. Corrigé : secrets retirés du fichier, nouveau script scripts/check-secrets.sh (compare les valeurs de .env, clair + base64, aux fichiers suivis et à l historique). Historique non réécrit : décision utilisateur en attente. Le mot de passe root fait 8 caractères (faible) : rotation recommandée.

@@ -1,7 +1,7 @@
 service,ram_mesuree_go
-mongodb,
-openhim-core,
-openhim-console,
-hapi-fhir,
+mongodb,0.47
+openhim-core,0.12
+openhim-console,0.02
+hapi-fhir,0.77
 dhis2,
 openmrs,
