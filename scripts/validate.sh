@@ -117,6 +117,17 @@ if [[ "${VALIDATE_RESTART:-0}" == "1" && -n "${PID:-}" ]]; then
 else
   skip "HAPI: persistance après redémarrage" "lancer avec VALIDATE_RESTART=1 (~1 min)"
 fi
+if [[ "${VALIDATE_RESTART:-0}" == "1" ]]; then
+  # Redémarre MongoDB puis le core : la configuration OpenHIM doit venir du volume MongoDB
+  docker compose restart mongodb openhim-core >/dev/null 2>&1
+  for _ in $(seq 1 40); do c=$(curl -sk -m 5 -o /dev/null -w '%{http_code}' "$CORE/heartbeat" || true); [[ "$c" == "200" ]] && break; sleep 5; done
+  CHN=$(curl -sk -m 30 -K - "$CORE/channels" <<<"$AUTH_ROOT" | grep -oE '"name":"(HAPI FHIR|DHIS2|OpenMRS O3)"' | sort -u | wc -l | tr -d ' ')
+  [[ "$CHN" -ge 3 ]] && pass "OpenHIM: 3 canaux persistants après redémarrage MongoDB + core" "$CHN/3 canaux" || fail "OpenHIM: canaux persistants" "$CHN/3 trouvés" "docker compose restart mongodb openhim-core; GET /channels"
+  curl -sk -m 30 -K - "$CORE/clients" <<<"$AUTH_ROOT" | grep -q '"clientID":"client-test"' && pass "OpenHIM: client-test persistant après redémarrage" "présent" || fail "OpenHIM: client-test persistant" "absent" "GET /clients"
+  http_test "Canal fonctionne après redémarrage (jeton conservé)" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/fhir/metadata" "$AUTH_TOKEN" "$CHAN/fhir/metadata"
+else
+  skip "OpenHIM: configuration persistante après redémarrage" "lancer avec VALIDATE_RESTART=1"
+fi
 skip "Redémarrage complet de la stack" "Phase 8 non atteinte"
 
 # -----------------------------------------------------------------------------
@@ -139,15 +150,34 @@ grep -q authenticated "$BODY" && pass "OpenMRS /session renvoie le JSON attendu"
 http_test "OpenMRS via canal: GET /openmrs/ws/rest/v1/session" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/openmrs/ws/rest/v1/session" "$AUTH_TOKEN" "$CHAN/openmrs/ws/rest/v1/session"
 http_test "OpenMRS via canal sans jeton refusé" 401 "curl $CHAN/openmrs/ws/rest/v1/session" "" "$CHAN/openmrs/ws/rest/v1/session"
 http_test "OpenMRS interface O3 (SPA) via la gateway" 200 "curl -L $OMRS_DIRECT/openmrs/spa/home" "" -L "$OMRS_DIRECT/openmrs/spa/home"
-# Mot de passe par défaut PUBLIC d'OpenMRS : visible tant qu'il est actif (décision utilisateur attendue)
+# RISQUE ACCEPTÉ par l'utilisateur (2026-12-09) : OpenMRS garde admin/Admin123 (POC local, 127.0.0.1).
+# Le test reste visible : WARN tant que le défaut est actif, PASS dès qu'il est refusé.
 oc=$(curl -s -m 15 -K - "$OMRS_DIRECT/openmrs/ws/rest/v1/session" <<<"user = \"admin:Admin123\"" | grep -oE '"authenticated" *: *(true|false)' || true)
 if [[ "$oc" == *false* ]]; then pass "OpenMRS identifiants PAR DÉFAUT refusés (admin/Admin123)" "authenticated:false"
-else WARN=$((WARN+1)); echo "${YELLOW}[WARN]${NC} OpenMRS mot de passe PAR DÉFAUT encore actif (admin/Admin123) — à changer ou à accepter explicitement"; fi
+else WARN=$((WARN+1)); echo "${YELLOW}[WARN]${NC} OpenMRS mot de passe PAR DÉFAUT encore actif (admin/Admin123) — risque accepté, à changer avant tout usage hors POC"; fi
+http_test "OpenMRS via canal: GET /session avec identifiants de route" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/openmrs/ws/rest/v1/session" "$AUTH_TOKEN" "$CHAN/openmrs/ws/rest/v1/session"
+grep -qE '"authenticated" *: *true' "$BODY" && pass "OpenMRS via canal: session authentifiée (compte de la route)" "authenticated:true" || fail "OpenMRS via canal: session authentifiée" "authenticated:true absent" "GET $CHAN/openmrs/ws/rest/v1/session"
 
 # -----------------------------------------------------------------------------
 section "8. Mesures"
 # -----------------------------------------------------------------------------
-echo "Latence GET /fhir/metadata via OpenHIM : ${LAT_MS:-?} ms"
+echo "1re requête GET /fhir/metadata via OpenHIM : ${LAT_MS:-?} ms (inclut l'échauffement)"
+# lat_stats <libellé> <n> <ligne d'auth|""> <url> : n requêtes, temps total en ms
+lat_stats() {
+  local label="$1" n="$2" auth="$3" url="$4" i t vals=""
+  for i in $(seq 1 "$n"); do
+    if [[ -n "$auth" ]]; then t=$(curl -sk -m 30 -o /dev/null -w '%{time_total}' -K - "$url" <<<"$auth") || t=0
+    else t=$(curl -sk -m 30 -o /dev/null -w '%{time_total}' "$url") || t=0; fi
+    vals="$vals $t"
+  done
+  printf '%s\n' $vals | sort -n | awk -v l="$label" '{a[NR]=$1*1000; s+=$1*1000} END{printf "%-46s n=%d  moyenne=%4.0f ms  médiane=%4.0f ms  min=%4.0f  max=%4.0f\n", l, NR, s/NR, a[int((NR+1)/2)], a[1], a[NR]}'
+}
+if [[ -n "${PID:-}" ]]; then
+  lat_stats "FHIR GET Patient/$PID via OpenHIM (canal)" 20 "$AUTH_TOKEN" "$CHAN/fhir/Patient/$PID"
+  lat_stats "FHIR GET Patient/$PID direct HAPI"         20 ""           "$HAPI/fhir/Patient/$PID"
+fi
+lat_stats "FHIR GET metadata via OpenHIM (canal)"      20 "$AUTH_TOKEN" "$CHAN/fhir/metadata"
+lat_stats "FHIR GET metadata direct HAPI"              20 ""           "$HAPI/fhir/metadata"
 
 # -----------------------------------------------------------------------------
 echo

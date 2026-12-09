@@ -23,9 +23,12 @@ TMP="$(mktemp)"; chmod 600 "$TMP"; trap 'rm -f "$TMP"' EXIT
 # Mot de passe du compte DHIS2 utilisé par la route (défaut public « district » : risque accepté, voir INSTALL_LOG).
 # Surcharger avec DHIS2_ADMIN_PASSWORD dans .env si le mot de passe DHIS2 est changé.
 DHIS2_ADMIN_PASSWORD="${DHIS2_ADMIN_PASSWORD:-district}"
+# Idem pour OpenMRS (défaut public « Admin123 » : risque accepté par l'utilisateur le 2026-12-09).
+OPENMRS_ADMIN_PASSWORD="${OPENMRS_ADMIN_PASSWORD:-Admin123}"
 esc() { printf '%s' "$1" | sed -e 's/[\/&|]/\\&/g'; }   # protège / & | pour sed
 sed -e "s|__CLIENT_TEST_TOKEN__|$(esc "$CLIENT_TEST_TOKEN")|" \
     -e "s|__DHIS2_ADMIN_PASSWORD__|$(esc "$DHIS2_ADMIN_PASSWORD")|" \
+    -e "s|__OPENMRS_ADMIN_PASSWORD__|$(esc "$OPENMRS_ADMIN_PASSWORD")|" \
     config/openhim-import.json > "$TMP"
 
 echo "POST ${API}/metadata"

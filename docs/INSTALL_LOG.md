@@ -356,3 +356,16 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - RAM mesurée : openmrs-backend 0,98 ; openmrs-db 0,64 ; frontend 0,003 ; gateway 0,008 Go. Somme de toute la stack ≈ 5,13 Go sur 19,5 Go alloués.
 - RISQUE OUVERT : OpenMRS admin/Admin123 (défaut public) ACTIF, décision de l utilisateur attendue (changer ou accepter explicitement comme pour DHIS2).
 - Limites : base OpenMRS sur openhim-net (réseau unique, isolation perdue) ; MYSQL_ROOT_PASSWORD identique au mot de passe applicatif ; MySQL 8.0 au lieu de MariaDB 10.11.7 (référence officielle), fonctionne ; réseau vide openhim-poc-openmrs-net résiduel (à supprimer sur accord) ; pas de route d identifiants vers OpenMRS donc seuls les endpoints publics sont joignables via le canal.
+
+---
+
+## 2026-12-09T20:02:27Z - Phase 7 - Tests de validation et mesures - VALIDÉE
+
+- Décision utilisateur : OpenMRS conserve admin/Admin123 (défaut public), comme DHIS2 : RISQUE ACCEPTÉ, daté 2026-12-09, port sur 127.0.0.1 uniquement. KPI « mots de passe par défaut encore actifs » : 2 (DHIS2, OpenMRS). Le test reste en WARN.
+- Canal OpenMRS : identifiants de route ajoutés (admin, mot de passe substitué depuis OPENMRS_ADMIN_PASSWORD, défaut Admin123), re-import idempotent.
+- validate.sh complet (VALIDATE_RESTART=1) : 34 tests, 33 PASS, 0 FAIL, 1 SKIP (redémarrage complet = Phase 8), 2 WARN. Durée du run : 87 s.
+- Persistance : Patient HAPI relu après restart de HAPI ; après restart de MongoDB + core : 3 canaux et client-test présents, canal fonctionnel avec le même jeton.
+- Sécurité : sans jeton = 401, jeton invalide = 401, identifiants par défaut OpenHIM refusés (401), canaux DHIS2/OpenMRS OK de bout en bout (identifiants de route : /dhis2/api/me = 200, /session OpenMRS authenticated:true).
+- Latences (20 requêtes) : GET Patient via OpenHIM médiane 16 ms (moyenne 49, max 246) contre 5 ms en direct ; GET metadata via OpenHIM médiane 309 ms contre 184 ms en direct (surcoût médian ~125 ms sur une grosse réponse, journalisation des corps activée sur les canaux).
+- Remarque : chaque run de validate.sh crée un Patient synthétique dans HAPI (les ids s accumulent : 1000 à 1005 et plus). À purger ou documenter en Phase 9.
+- Mesure start.sh : renvoyée à la Phase 8 (le script n existe pas encore sous sa forme finale).

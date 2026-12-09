@@ -68,7 +68,7 @@
     },
     {
       "name": "OpenMRS O3",
-      "description": "Canal vers OpenMRS O3 via sa gateway nginx (/openmrs/...). Chemin transmis tel quel : pas de route.path ni de pathTransform. Pas d'identifiants de route : seuls les endpoints publics (ex. /openmrs/ws/rest/v1/session) sont joignables tant que la décision sur le mot de passe admin n'est pas prise.",
+      "description": "Canal vers OpenMRS O3 via sa gateway nginx (/openmrs/...). Chemin transmis tel quel : pas de route.path ni de pathTransform. Route avec identifiants (admin, mot de passe substitué à l'import depuis OPENMRS_ADMIN_PASSWORD, défaut public : risque accepté).",
       "urlPattern": "^/openmrs(/.*)?$",
       "type": "http",
       "methods": ["GET", "POST", "PUT"],
@@ -86,6 +86,8 @@
           "type": "http",
           "host": "openmrs-gateway",
           "port": 80,
+          "username": "admin",
+          "password": "__OPENMRS_ADMIN_PASSWORD__",
           "primary": true,
           "secured": false,
           "forwardAuthHeader": false,
