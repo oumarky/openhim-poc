@@ -19,6 +19,9 @@ logs/
 .DS_Store
 Thumbs.db
 
+# Réglages Claude Code locaux (le settings.json du projet reste versionné)
+.claude/settings.local.json
+
 # IDE
 .vscode/
 .idea/

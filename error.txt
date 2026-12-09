@@ -1,0 +1,5 @@
+=== 4. Canal OpenHIM → HAPI FHIR (et direct) ===
+Test: HAPI FHIR direct /fhir/metadata (port 8090) ... PASS
+[SKIP] Canal HTTPS → HAPI FHIR /fhir/metadata (port 5001) — SKIP - Canal OpenHIM↔HAPI : problème format import JSON (identifiants undefined, status non valide)
+[SKIP] Canal HTTPS → HAPI FHIR créer Patient synthétique — SKIP - Canal OpenHIM↔HAPI : problème format import JSON
+[SKIP] Canal HTTPS → HAPI FHIR lire Patient créé — SKIP - Canal OpenHIM↔HAPI : problème format import JSON
