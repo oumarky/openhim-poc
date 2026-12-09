@@ -128,7 +128,20 @@ if [[ "${VALIDATE_RESTART:-0}" == "1" ]]; then
 else
   skip "OpenHIM: configuration persistante après redémarrage" "lancer avec VALIDATE_RESTART=1"
 fi
-skip "Redémarrage complet de la stack" "Phase 8 non atteinte"
+START_DUR=""
+if [[ "${VALIDATE_FULL_RESTART:-0}" == "1" ]]; then
+  # Arrêt complet puis start.sh (attend que TOUS les services soient prêts) : durée mesurée par start.sh
+  ./scripts/stop.sh >/dev/null 2>&1
+  START_OUT="$(./scripts/start.sh 2>&1)"; START_RC=$?
+  START_DUR="$(grep -oE '^DUREE_DEMARRAGE_S=[0-9]+' <<<"$START_OUT" | cut -d= -f2 || true)"
+  if [[ $START_RC -eq 0 && -n "$START_DUR" ]]; then pass "Redémarrage complet : stop.sh puis start.sh (tous services prêts)" "${START_DUR} s"
+  else fail "Redémarrage complet : start.sh" "code $START_RC" "./scripts/stop.sh && ./scripts/start.sh"; fi
+  [[ -n "${PID:-}" ]] && http_test "Après redémarrage complet : Patient/$PID via canal HAPI" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/fhir/Patient/$PID" "$AUTH_TOKEN" "$CHAN/fhir/Patient/$PID"
+  http_test "Après redémarrage complet : DHIS2 via canal" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/dhis2/api/ping" "$AUTH_TOKEN" "$CHAN/dhis2/api/ping"
+  http_test "Après redémarrage complet : OpenMRS via canal" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/openmrs/ws/rest/v1/session" "$AUTH_TOKEN" "$CHAN/openmrs/ws/rest/v1/session"
+else
+  skip "Redémarrage complet de la stack (stop.sh + start.sh)" "lancer avec VALIDATE_FULL_RESTART=1 (~3-5 min)"
+fi
 
 # -----------------------------------------------------------------------------
 section "7. DHIS2 et OpenMRS (quand activés)"
@@ -161,6 +174,7 @@ grep -qE '"authenticated" *: *true' "$BODY" && pass "OpenMRS via canal: session 
 # -----------------------------------------------------------------------------
 section "8. Mesures"
 # -----------------------------------------------------------------------------
+[[ -n "${START_DUR:-}" ]] && echo "Démarrage complet de la stack (start.sh, tous services prêts) : ${START_DUR} s"
 echo "1re requête GET /fhir/metadata via OpenHIM : ${LAT_MS:-?} ms (inclut l'échauffement)"
 # lat_stats <libellé> <n> <ligne d'auth|""> <url> : n requêtes, temps total en ms
 lat_stats() {

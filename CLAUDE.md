@@ -53,7 +53,8 @@ Secrets :
 Méthode :
 - Une cause notée dans un journal est une hypothèse : la reproduire avant de l'accepter.
 - Les noms de variables d'environnement et de clés de config viennent de la source officielle de la version utilisée, jamais de la mémoire.
-- Un healthcheck se teste contre une panne : `curl -s` sans `-f` réussit sur une 404 et masque une application morte.
+- Un healthcheck se teste contre une panne, et il vérifie le contenu, pas seulement le code : `curl -s` sans `-f` réussit sur une 404, et `curl -f` seul réussit sur une redirection 302 (page d'attente pendant une initialisation, ex. OpenMRS `/session` -> `/openmrs/initialsetup`). Exiger un 200 avec le corps attendu (`| grep -q <motif>`).
+- Avant tout `docker compose up` qui change le compose (réseaux, volumes) : `docker compose --dry-run up ...` et vérifier qu'aucun réseau ni volume n'est supprimé/recréé. Un compose à plusieurs réseaux a fait planifier à Compose 5.5.0 la recréation du réseau principal.
 - Écrire les scripts pour bash 3.2 (macOS) : pas de `mapfile` ni de `${!var}`. Le shell de l'utilisateur est zsh : lancer les scripts bash avec `bash -s` ou `bash script`. Faire `bash -n` avant d'exécuter.
 
 Points techniques de ce projet :
