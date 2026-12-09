@@ -400,3 +400,17 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - KPI.csv : 14 lignes ; valeurs vides (non mesurées) : n°6 et n°8. n°4 = 3847 min calendaires (phase 4 = 3789 min avec attente utilisateur). n°10 = 1 (mot de passe root dans l historique Git, commits 2d0092c et dfca865). n°13 = 7 (tags non exacts, aucune image latest).
 - docs/INSTALL_REPORT.md écrit (versions, architecture, URLs, mesures, limites, dépannage, checklist pré-production).
 - Skill .claude/skills/openhim-poc créé (SKILL.md, references/pieges.md, scripts/, templates/), sans secret, NON commité : à relire par l utilisateur.
+
+---
+
+## 2026-12-09T23:55:35Z - Phase 9 - Nettoyage des sauvegardes partielles
+
+- Commande lancée par l utilisateur (règle de permission sur rm) : `rm -r` des 3 dossiers partiels 20261209T201019Z, 20261209T201057Z, 20261209T201419Z dans backups/.
+- Vérification par l agent (ls -la backups/, lecture seule) : il reste uniquement 20261209T201106Z (sauvegarde complète vérifiée). Volumes Docker non touchés.
+
+---
+
+## 2026-12-09T23:56:58Z - Phase 9 - CLÔTURE DU PROJET
+
+- Décision utilisateur : clôture sans le KPI 8 (réinstallation depuis zéro), qui demande un reset.sh lancé par l utilisateur. KPI 8 reste vide (non mesuré, non inventé), comme le KPI 6 ; déjà documenté dans INSTALL_REPORT.md.
+- État final : 37 tests PASS, 0 FAIL, 2 WARN (risques acceptés DHIS2/OpenMRS) ; sauvegarde complète backups/20261209T201106Z conservée.
