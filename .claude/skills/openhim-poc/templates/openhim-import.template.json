@@ -1,0 +1,102 @@
+{
+  "Clients": [
+    {
+      "clientID": "client-test",
+      "name": "Client de test (POC)",
+      "organisation": "POC OpenHIM",
+      "roles": ["fhir-client", "dhis2-client", "openmrs-client"],
+      "customTokenID": "__CLIENT_TEST_TOKEN__"
+    }
+  ],
+  "Channels": [
+    {
+      "name": "HAPI FHIR",
+      "description": "Canal vers HAPI FHIR (R4). Le chemin de la requête est transmis tel quel : pas de route.path.",
+      "urlPattern": "^/fhir(/.*)?$",
+      "type": "http",
+      "methods": ["GET", "POST", "PUT", "DELETE"],
+      "authType": "private",
+      "allow": ["fhir-client"],
+      "whitelist": [],
+      "status": "enabled",
+      "timeout": 30000,
+      "requestBody": true,
+      "responseBody": true,
+      "autoRetryEnabled": false,
+      "routes": [
+        {
+          "name": "HAPI FHIR (primaire)",
+          "type": "http",
+          "host": "hapi-fhir",
+          "port": 8080,
+          "primary": true,
+          "secured": false,
+          "forwardAuthHeader": false,
+          "status": "enabled"
+        }
+      ]
+    },
+    {
+      "name": "DHIS2",
+      "description": "Canal vers DHIS2 (servi à la racine /). Préfixe /dhis2 retiré par pathTransform (pas de route.path).",
+      "urlPattern": "^/dhis2(/.*)?$",
+      "type": "http",
+      "methods": ["GET", "POST", "PUT"],
+      "authType": "private",
+      "allow": ["dhis2-client"],
+      "whitelist": [],
+      "status": "enabled",
+      "timeout": 60000,
+      "requestBody": true,
+      "responseBody": true,
+      "autoRetryEnabled": false,
+      "routes": [
+        {
+          "name": "DHIS2 (primaire)",
+          "type": "http",
+          "host": "dhis2",
+          "port": 8080,
+          "pathTransform": "s/^\\/dhis2//",
+          "username": "admin",
+          "password": "__DHIS2_ADMIN_PASSWORD__",
+          "primary": true,
+          "secured": false,
+          "forwardAuthHeader": false,
+          "status": "enabled"
+        }
+      ]
+    },
+    {
+      "name": "OpenMRS O3",
+      "description": "Canal vers OpenMRS O3 via sa gateway nginx (/openmrs/...). Chemin transmis tel quel : pas de route.path ni de pathTransform. Route avec identifiants (admin, mot de passe substitué à l'import depuis OPENMRS_ADMIN_PASSWORD, défaut public : risque accepté).",
+      "urlPattern": "^/openmrs(/.*)?$",
+      "type": "http",
+      "methods": ["GET", "POST", "PUT"],
+      "authType": "private",
+      "allow": ["openmrs-client"],
+      "whitelist": [],
+      "status": "enabled",
+      "timeout": 60000,
+      "requestBody": true,
+      "responseBody": true,
+      "autoRetryEnabled": false,
+      "routes": [
+        {
+          "name": "OpenMRS gateway (primaire)",
+          "type": "http",
+          "host": "openmrs-gateway",
+          "port": 80,
+          "username": "admin",
+          "password": "__OPENMRS_ADMIN_PASSWORD__",
+          "primary": true,
+          "secured": false,
+          "forwardAuthHeader": false,
+          "status": "enabled"
+        }
+      ]
+    }
+  ],
+  "Users": [],
+  "Mediators": [],
+  "ContactGroups": []
+}
