@@ -51,7 +51,7 @@ services:
     networks:
       - openhim-net
     environment:
-      - NODE_ENV=${NODE_ENV}
+      - NODE_ENV=production
       - mongo_url=${OPENHIM_MONGO_URL}
       - mongo_atnaUrl=${OPENHIM_MONGO_ATNA_URL}
       - "api_port=8080"
@@ -59,10 +59,12 @@ services:
       - "api_authenticationTypes=[\"token\", \"basic\", \"local\"]"
       - "authentication_enableCustomTokenAuthentication=true"
       - "authentication_tokenLifetime=3600"
-      - "mediator_hostname=openhim-core"
-      - "mediator_port=5000"
-      - "mediator_https_port=5001"
+      - "ROUTER_EXTERNAL_HOSTNAME=openhim-core"
+      - "ROUTER_HTTPPORT=5000"
+      - "ROUTER_HTTPSPORT=5001"
       - "console_url=http://localhost:${OPENHIM_CONSOLE_PORT}"
+    volumes:
+      - ./config/production.json:/app/config/production.json:ro
     ports:
       - "127.0.0.1:${OPENHIM_CORE_API_PORT}:8080"
       - "127.0.0.1:${OPENHIM_CHANNEL_HTTP_PORT}:5000"
@@ -71,11 +73,12 @@ services:
       mongodb:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -k -s https://localhost:8080/heartbeat || exit 1"]
+      # L'API du core est en HTTPS (api_https=true), certificat auto-signé : on l'accepte pour ce test local.
+      test: ["CMD", "node", "-e", "require('https').get({host:'localhost',port:8080,path:'/heartbeat',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 15s
       timeout: 10s
       retries: 10
-      start_period: 30s
+      start_period: 60s
     restart: unless-stopped
     deploy:
       resources:
@@ -105,7 +108,7 @@ services:
       - "127.0.0.1:${OPENHIM_CONSOLE_PORT}:80"
     depends_on:
       openhim-core:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -s http://localhost:80/ || exit 1"]
       interval: 15s
@@ -199,6 +202,7 @@ services:
       - DHIS2_DATABASE_PASSWORD=${DHIS2_DB_PASSWORD}
       - DHIS2_SYSTEM_ADMIN_PASSWORD=${DHIS2_PASSWORD}
       - JAVA_OPTS=-Xms2g -Xmx4g
+      # DHIS2 reads config from env vars when no dhis.conf is present
     ports:
       - "127.0.0.1:${DHIS2_PORT}:8080"
     depends_on:

@@ -1,9 +1,9 @@
 phase,statut,debut_utc,fin_utc,interventions_humaines,erreurs,preuve
 0,Terminé,2026-12-07 01:10,2026-12-07 01:15,0,0,"Pré-vol OK: arm64, macOS Tahoe, Docker 4.89, RAM 7.75→16 GiB requis, AirPlay sur 5000/7000"
 1,Terminé,2026-12-07 01:15,2026-12-07 01:25,0,0,"Arborescence créée, .gitignore, .env.example, scripts/validate.sh (squelette), start/stop/backup/restore/reset.sh"
-2,À faire,,,,,
-3,À faire,,,,,
-4,À faire,,,,,
+2,Terminé,2026-12-07 01:30,2026-12-07 01:40,0,0,"ARM64 vérifié 7 images, versions choisies, 12 secrets générés openssl rand -hex, .env chmod 600, COMMANDS_LOG.md WORK_LOG.md"
+3,Terminé,2026-12-07 01:40,2026-12-07 01:50,0,0,"docker-compose.yml complet (MongoDB, Core, Console, 3 profils), console-default.json, config -q OK, auto-revue checklist OK"
+4,Terminé,2026-12-07 02:05,2026-12-09 17:14,2,1,"Core healthy (healthcheck https corrigé), heartbeat 200, console 200, MongoDB ping ok, identifiants par défaut refusés (401), mot de passe root changé par l'utilisateur"
 5,À faire,,,,,
 6A,À faire,,,,,
 6B,À faire,,,,,

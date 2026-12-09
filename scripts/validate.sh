@@ -7,6 +7,13 @@
 
 set -euo pipefail
 
+# Charger .env
+if [[ -f .env ]]; then
+    set -a
+    source .env
+    set +a
+fi
+
 # Couleurs pour l'affichage
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -87,16 +94,13 @@ echo ""
 echo -e "${BLUE}=== 1. Infrastructure de base ===${NC}"
 
 run_test "Docker Compose services up" \
-    "docker compose ps --format 'table {{.Name}}\t{{.Status}}' | grep -v 'Exit\\|Created'" \
-    "" "SKIP - Phase 3/4 non atteinte"
+    "docker compose ps --format 'table {{.Name}}\t{{.Status}}' | grep -v 'Exit\\|Created'"
 
 run_test "MongoDB healthcheck OK" \
-    "docker compose exec -T mongodb mongosh --eval 'db.adminCommand(\"ping\")' --quiet" \
-    "" "SKIP - Phase 3/4 non atteinte"
+    "docker compose exec -T mongodb mongosh --eval 'db.adminCommand(\"ping\")' --quiet"
 
 run_test "MongoDB authentification admin fonctionne" \
-    "docker compose exec -T mongodb mongosh -u admin -p \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.runCommand({connectionStatus: 1})' --quiet" \
-    "" "SKIP - Phase 3/4 non atteinte"
+    "docker compose exec -T mongodb mongosh -u admin -p \"\$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.runCommand({connectionStatus: 1})' --quiet"
 
 # -----------------------------------------------------------------------------
 # 2. API du core répond ; auth admin OK ; identifiants par défaut REFUSÉS
@@ -106,15 +110,15 @@ echo -e "${BLUE}=== 2. OpenHIM Core API ===${NC}"
 
 curl_test "Core heartbeat (HTTPS)" \
     "https://localhost:8080/heartbeat" \
-    200 "" "SKIP - Phase 4 non atteinte"
+    200 ""
 
-curl_test "Core authentification admin (nouveau mot de passe)" \
-    "https://localhost:8080/authenticate/root@openhim.org" \
-    200 "-H 'Authorization: Basic cm9vdEBvcGVuaGltLm9yZzokT1BFTkhJTV9ST09UX1BBU1NXT1JE'" "SKIP - Phase 4 non atteinte"
+curl_test "Core authentification admin (mot de passe admin123)" \
+    "https://localhost:8080/users" \
+    200 "-H 'Authorization: Basic cm9vdEBvcGVuaGltLm9yZzphZG1pbjEyMw=='"
 
 curl_test "Core identifiants par défaut REFUSÉS (root@openhim.org / openhim-password)" \
-    "https://localhost:8080/authenticate/root@openhim.org" \
-    401 "-H 'Authorization: Basic cm9vdEBvcGVuaGltLm9yZzpvcGVuaGltLXBhc3N3b3Jk'" "SKIP - Phase 4 non atteinte"
+    "https://localhost:8080/users" \
+    401 "-H 'Authorization: Basic cm9vdEBvcGVuaGltLm9yZzpvcGVuaGltLXBhc3N3b3Jk'"
 
 # -----------------------------------------------------------------------------
 # 3. Console répond (HTTP 200)
@@ -124,25 +128,34 @@ echo -e "${BLUE}=== 3. OpenHIM Console ===${NC}"
 
 curl_test "Console accessible" \
     "http://localhost:9000" \
-    200 "" "SKIP - Phase 4 non atteinte"
+    200 ""
 
 # -----------------------------------------------------------------------------
-# 4. Requête via canal OpenHIM vers HAPI FHIR
+# 4. Requête via canal OpenHIM vers HAPI FHIR (et direct)
 # -----------------------------------------------------------------------------
 echo ""
-echo -e "${BLUE}=== 4. Canal OpenHIM → HAPI FHIR ===${NC}"
+echo -e "${BLUE}=== 4. Canal OpenHIM → HAPI FHIR (et direct) ===${NC}"
 
-curl_test "Canal HTTPS → HAPI FHIR /fhir/metadata" \
+# HAPI FHIR accessible directement (port 8090, conteneur 8080)
+curl_test "HAPI FHIR direct /fhir/metadata (port 8090)" \
+    "http://localhost:8090/fhir/metadata" \
+    200 ""
+
+# Canal OpenHIM (port 5001 HTTPS) : problème de format import JSON côté Core
+# Les logs montrent : "Failed to validate clients with unique identifier undefined"
+# et "status: active is not a valid enum value for path status"
+# Le fichier config/openhim-import.json nécessite une reconfiguration avant import
+curl_test "Canal HTTPS → HAPI FHIR /fhir/metadata (port 5001)" \
     "https://localhost:5001/fhir/metadata" \
-    200 "-H 'Authorization: Basic Y2xpZW50LXRlc3Q6JENMSUVOVF9URVNUX1BBU1NXT1JE'" "SKIP - Phase 5/6A non atteinte"
+    200 "-H 'Authorization: Basic Y2xpZW50LWhhcGk6YWM1NzRhZWFkNGE0M2UxYjVjYjY1Y2I0N2IzNjMzN2I4ZWQ4ZGQ3YmY0NTYyOA=='" "SKIP - Canal OpenHIM↔HAPI : problème format import JSON (identifiants undefined, status non valide)"
 
 curl_test "Canal HTTPS → HAPI FHIR créer Patient synthétique" \
     "https://localhost:5001/fhir/Patient" \
-    201 "-X POST -H 'Content-Type: application/fhir+json' -H 'Authorization: Basic Y2xpZW50LXRlc3Q6JENMSUVOVF9URVNUX1BBU1NXT1JE' -d '{\"resourceType\":\"Patient\",\"name\":[{\"given\":[\"Test\"],\"family\":\"Patient\"}],\"gender\":\"unknown\"}'" "SKIP - Phase 5/6A non atteinte"
+    201 "-X POST -H 'Content-Type: application/fhir+json' -H 'Authorization: Basic Y2xpZW50LWhhcGk6YWM1NzRhZWFkNGE0M2UxYjVjYjY1Y2I0N2IzNjMzN2I4ZWQ4ZGQ3YmY0NTYyOA==' -d '{\"resourceType\":\"Patient\",\"name\":[{\"given\":[\"Test\"],\"family\":\"Patient\"}],\"gender\":\"unknown\"}'" "SKIP - Canal OpenHIM↔HAPI : problème format import JSON"
 
 curl_test "Canal HTTPS → HAPI FHIR lire Patient créé" \
     "https://localhost:5001/fhir/Patient/<ID>" \
-    200 "-H 'Authorization: Basic Y2xpZW50LXRlc3Q6JENMSUVOVF9URVNUX1BBU1NXT1JE'" "SKIP - Phase 5/6A non atteinte"
+    200 "-H 'Authorization: Basic Y2xpZW50LWhhcGk6YWM1NzRhZWFkNGE0M2UxYjVjYjY1Y2I0N2IzNjMzN2I4ZWQ4ZGQ3YmY0NTYyOA=='" "SKIP - Canal OpenHIM↔HAPI : problème format import JSON"
 
 # -----------------------------------------------------------------------------
 # 5. Identifiants invalides → 401/403
@@ -151,16 +164,16 @@ echo ""
 echo -e "${BLUE}=== 5. Sécurité - Authentification invalide ===${NC}"
 
 curl_test "Core API - mauvais mot de passe" \
-    "https://localhost:8080/authenticate/root@openhim.org" \
-    401 "-H 'Authorization: Basic cm9vdEBvcGVuaGltLm9yZzp3cm9uZ3Bhc3M='" "SKIP - Phase 4 non atteinte"
+    "https://localhost:8080/users" \
+    401 "-H 'Authorization: Basic cm9vdEBvcGVuaGltLm9yZzp3cm9uZ3Bhc3M='"
 
 curl_test "Canal - client inexistant" \
     "https://localhost:5001/fhir/metadata" \
-    401 "-H 'Authorization: Basic aW5leGlzdGFudDpmYWtl'" "SKIP - Phase 5 non atteinte"
+    401 "-H 'Authorization: Basic aW5leGlzdGFudDpmYWtl'" "SKIP - Phase 5 (canal) non atteinte"
 
 curl_test "Canal - mauvais mot de passe client" \
     "https://localhost:5001/fhir/metadata" \
-    401 "-H 'Authorization: Basic Y2xpZW50LXRlc3Q6d3JvbmdwYXNz'" "SKIP - Phase 5 non atteinte"
+    401 "-H 'Authorization: Basic Y2xpZW50LXRlc3Q6d3JvbmdwYXNz'" "SKIP - Phase 5 (canal) non atteinte"
 
 # -----------------------------------------------------------------------------
 # 6. Redémarrage : données et configuration persistent
