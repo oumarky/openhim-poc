@@ -342,6 +342,12 @@ services:
       openhim-net:
         aliases:
           - frontend   # nom codé en dur dans la config nginx de la gateway (http://frontend)
+    environment:
+      # startup.sh de l'image remplace ${SPA_PATH} et ${API_URL} dans index.html au démarrage.
+      # Sans ces variables : spaPath "" et ressources demandées à la racine (/importmap.json, /openmrs.*.js)
+      # => 404 de la gateway => page blanche dans le navigateur. Valeurs = routage de la gateway.
+      - "SPA_PATH=/openmrs/spa"
+      - "API_URL=/openmrs"
     healthcheck:
       test: ["CMD-SHELL", "curl -fs -o /dev/null http://localhost/ || exit 1"]
       interval: 20s

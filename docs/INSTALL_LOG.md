@@ -414,3 +414,13 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 
 - Décision utilisateur : clôture sans le KPI 8 (réinstallation depuis zéro), qui demande un reset.sh lancé par l utilisateur. KPI 8 reste vide (non mesuré, non inventé), comme le KPI 6 ; déjà documenté dans INSTALL_REPORT.md.
 - État final : 37 tests PASS, 0 FAIL, 2 WARN (risques acceptés DHIS2/OpenMRS) ; sauvegarde complète backups/20261209T201106Z conservée.
+
+---
+
+## 2026-12-10T00:04:24Z - Post-clôture - Correctif OpenMRS : page blanche dans le navigateur
+
+- Symptôme : interface OpenMRS (http://127.0.0.1:8081) = page blanche. Serveur pourtant « sain » : /openmrs/spa/home = 200, tous les healthchecks OK.
+- Cause (reproduite) : index.html servi avec spaPath "" et apiUrl "" ; le navigateur demandait /importmap.json et /openmrs.*.js à la RACINE du gateway = 404. Le startup.sh de l image frontend (lu dans le conteneur) substitue ${SPA_PATH} et ${API_URL} depuis l environnement ; le service openmrs-frontend n en définissait aucune.
+- Correctif : docker-compose.yml, service openmrs-frontend : environment SPA_PATH=/openmrs/spa et API_URL=/openmrs (valeurs = routage observé du gateway). config -q OK ; --dry-run : seul le conteneur openmrs-frontend recréé, aucun réseau ni volume. up -d --no-deps openmrs-frontend : healthy.
+- Vérification : spaPath "/openmrs/spa", apiUrl "/openmrs" ; importmap.json, routes.registry.json, openmrs.*.js (application/javascript), openmrs.*.css : 200 via /openmrs/spa/. Rendu final à confirmer dans le navigateur par l utilisateur.
+- Leçon : validate.sh et le healthcheck gateway ne voyaient pas ce défaut (ils testent le HTML, pas les ressources qu il référence). Test à ajouter.
