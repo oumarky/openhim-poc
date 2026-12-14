@@ -6,11 +6,59 @@
       "organisation": "POC OpenHIM",
       "roles": ["fhir-client", "dhis2-client", "openmrs-client"],
       "customTokenID": "__CLIENT_TEST_TOKEN__"
+    },
+    {
+      "clientID": "client-hapi",
+      "name": "Client HAPI FHIR",
+      "roles": ["client", "fhir-client"]
+    },
+    {
+      "clientID": "client-dhis2",
+      "name": "Client DHIS2",
+      "roles": ["client", "dhis2-client"]
+    },
+    {
+      "clientID": "client-openmrs",
+      "name": "Client OpenMRS O3",
+      "roles": ["client", "openmrs-client", "fhir-client"]
+    },
+    {
+      "clientID": "client-obs",
+      "name": "Client lecture Observation",
+      "roles": ["obs-client"]
     }
   ],
   "Channels": [
     {
+      "name": "HAPI Observation",
+      "priority": 4,
+      "description": "Lecture seule des Observation. Motif plus précis que HAPI FHIR : il doit garder une priorité plus forte (numéro plus petit).",
+      "urlPattern": "^/fhir/Observation(/.*)?$",
+      "type": "http",
+      "methods": ["GET"],
+      "authType": "private",
+      "allow": ["obs-client"],
+      "whitelist": [],
+      "status": "enabled",
+      "requestBody": true,
+      "responseBody": true,
+      "autoRetryEnabled": false,
+      "routes": [
+        {
+          "name": "HAPI primaire",
+          "type": "http",
+          "host": "hapi-fhir",
+          "port": 8080,
+          "primary": true,
+          "secured": false,
+          "forwardAuthHeader": false,
+          "status": "enabled"
+        }
+      ]
+    },
+    {
       "name": "HAPI FHIR",
+      "priority": 5,
       "description": "Canal vers HAPI FHIR (R4). Le chemin de la requête est transmis tel quel : pas de route.path.",
       "urlPattern": "^/fhir(/.*)?$",
       "type": "http",
@@ -38,6 +86,7 @@
     },
     {
       "name": "DHIS2",
+      "priority": 7,
       "description": "Canal vers DHIS2 (servi à la racine /). Préfixe /dhis2 retiré par pathTransform (pas de route.path).",
       "urlPattern": "^/dhis2(/.*)?$",
       "type": "http",

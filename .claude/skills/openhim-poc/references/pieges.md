@@ -9,6 +9,11 @@
 | La réponse de `/metadata` contient le jeton | fichier `600`, extraire `model/status/uid` seulement |
 | Port hôte 5000 | AirPlay sur macOS : publier le canal HTTP sur 15000 |
 | Identifiants par défaut `root@openhim.org` | à changer au premier login, par l'utilisateur dans son navigateur |
+| Deux canaux dont les motifs se chevauchent (`^/fhir(/.*)?$` et `^/fhir/Observation(/.*)?$`) : 401 inattendu | Le core choisit le canal **sans regarder le client** : premier canal, par ordre de **priorité**, dont URL et méthode correspondent (sans priorité = en dernier). Les rôles ne sont vérifiés que sur ce canal (`requestMatching.js`, `authorisation.js`). Donner au canal le plus précis une priorité plus forte (ex. 1 contre 10) et le tester par un test négatif (401 attendu pour l'autre client) |
+| Quel canal a pris la requête ? | Journal du core : « The channel that matches the request ... is: <canal> », puis « is authorised to access » ou « is not authorised to access any channels ». Il n'indique ni client ni code HTTP : ceux-ci sont dans le Transaction Log de la console |
+| Authentification d'un client de canal | Basic (identifiant = Client ID + mot de passe) est activée par défaut dans le core (`enableBasicAuthentication`), en plus du jeton Custom activé par le compose. `api_authenticationTypes` ne concerne que l'API d'admin |
+| Config créée dans la console | stockée dans MongoDB seulement, pas dans `config/openhim-import.json` : l'exporter (Export/Import), nettoyer les secrets, fusionner, sinon un `reset.sh` la perd |
+| MongoDB exige une authentification | ne pas lire la base sans accord : passer par la console, le Transaction Log ou un export |
 
 ## Healthchecks
 - `curl -s` réussit sur une 404 ; `curl -f` réussit sur une 302 (page d'attente en initialisation). Exiger un 200 **et** le corps attendu : `curl -fs URL | grep -q motif`.

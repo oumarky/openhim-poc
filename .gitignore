@@ -30,3 +30,6 @@ Thumbs.db
 
 # Docker
 docker-compose.override.yml
+# Dossiers Postman (peuvent contenir mots de passe et jetons dans les environnements)
+.postman/
+postman/

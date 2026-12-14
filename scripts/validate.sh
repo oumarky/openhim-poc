@@ -98,6 +98,34 @@ PID="$(grep -oE '"id" *: *"[0-9]+"' "$BODY" | head -1 | grep -oE '[0-9]+' || tru
 if [[ -n "$PID" ]]; then
   http_test "Canal: GET Patient/$PID (lecture)" 200 "curl -H 'Authorization: Custom <jeton>' $CHAN/fhir/Patient/$PID" "$AUTH_TOKEN" "$CHAN/fhir/Patient/$PID"
 else skip "Canal: GET Patient (lecture)" "aucun id retourné par le POST"; fi
+
+# --- 4b. Canal dédié HAPI Observation et moindre privilège (priorité des canaux) ---
+# Les canaux "HAPI FHIR" (^/fhir(/.*)?$) et "HAPI Observation" (^/fhir/Observation(/.*)?$)
+# se chevauchent : le core choisit le premier par PRIORITÉ, sans regarder le client.
+# client-obs (rôle obs-client) : Basic (Client ID + mot de passe). Mot de passe : CLIENT_OBS_PASSWORD dans .env
+# (défini par l'utilisateur dans la console). Sans lui, les tests de client-obs sont SKIP.
+# L'Observation de test est créée directement dans HAPI (graine synthétique, hors canal).
+OID=""
+if [[ -n "${PID:-}" ]]; then
+  http_test "HAPI direct: POST Observation synthétique (graine)" 201 "curl -X POST $HAPI/fhir/Observation" "" \
+    -X POST -H 'Content-Type: application/fhir+json' \
+    --data-binary "{\"resourceType\":\"Observation\",\"status\":\"final\",\"code\":{\"text\":\"Validation\"},\"subject\":{\"reference\":\"Patient/$PID\"},\"valueQuantity\":{\"value\":1,\"unit\":\"kg\"}}" \
+    "$HAPI/fhir/Observation"
+  OID="$(grep -oE '"id" *: *"[0-9]+"' "$BODY" | head -1 | grep -oE '[0-9]+' || true)"
+fi
+if [[ -n "$OID" && -n "${CLIENT_OBS_PASSWORD:-}" ]]; then
+  AUTH_OBS="user = \"client-obs:${CLIENT_OBS_PASSWORD}\""
+  http_test "client-obs: GET Observation/$OID via canal HAPI Observation" 200 "curl -u client-obs:<mdp> $CHAN/fhir/Observation/$OID" "$AUTH_OBS" "$CHAN/fhir/Observation/$OID"
+  http_test "client-obs: GET Patient/$PID refusé (moindre privilège)" 401 "curl -u client-obs:<mdp> $CHAN/fhir/Patient/$PID" "$AUTH_OBS" "$CHAN/fhir/Patient/$PID"
+else
+  skip "client-obs: lecture Observation et refus sur Patient" "CLIENT_OBS_PASSWORD absent de .env ou Observation non créée"
+fi
+if [[ -n "$OID" ]]; then
+  http_test "client-test: GET Observation/$OID refusé (canal dédié prioritaire)" 401 "curl -H 'Authorization: Custom <jeton>' $CHAN/fhir/Observation/$OID" "$AUTH_TOKEN" "$CHAN/fhir/Observation/$OID"
+else
+  skip "client-test: refus sur Observation" "aucune Observation de test"
+fi
+
 TX=$(curl -sk -m 30 -K - "$CORE/transactions?filterLimit=20&filterPage=0" <<<"$AUTH_ROOT" | grep -c '"/fhir/' || true)
 [[ "${TX:-0}" -ge 1 ]] && pass "Transactions /fhir/* visibles dans le journal du core" "$TX occurrence(s)" || fail "Transactions visibles dans le journal" "aucune" "GET /transactions"
 

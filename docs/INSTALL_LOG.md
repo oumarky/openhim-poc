@@ -437,3 +437,46 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 ## 2026-12-10T00:21:45Z - Post-correctif OpenMRS - CONFIRMATION UTILISATEUR
 
 - L utilisateur confirme : l interface OpenMRS s affiche dans le navigateur (http://127.0.0.1:8081). Correctif SPA_PATH / API_URL validé de bout en bout.
+
+---
+
+## 2026-12-13T15:43:49Z - Post-clôture - Nouveau canal HAPI Observation : rôle de la priorité
+
+- Action utilisateur (console OpenHIM) : création du client client-obs (rôle obs-client) et du canal HAPI Observation (motif ^/fhir/Observation(/.*)?$, route hapi-fhir:8080, Path vide). Corrections de clients, de rôles et de priorité faites par l utilisateur.
+- Constat (journaux du core, lecture seule) : 401 « not authorised » tant que le canal général HAPI FHIR (^/fhir(/.*)?$) était choisi en premier ; 14:56:21Z : /fhir/Observation/1204 -> canal HAPI Observation, autorisé ; 15:11:22Z et 15:14:06Z : même URL -> canal HAPI FHIR, 200 (Transaction Log : route HAPI FHIR (primaire)).
+- Règle établie (code du core lu dans le conteneur : requestMatching.js, authorisation.js) : le canal est choisi SANS regarder le client : premier canal dans l ordre de priorité dont l URL et la méthode correspondent (les canaux sans priorité passent en dernier) ; les rôles ne sont vérifiés que sur ce canal. Deux motifs qui se chevauchent => la priorité décide.
+- Authentification client : Basic activée (défaut du core, non surchargée) en plus du jeton Custom ; identifiant = Client ID.
+- À CONFIRMER (non prouvé) : priorités finales des deux canaux et tests négatifs (client-test refusé sur Observation si l isolation est voulue ; client-obs refusé sur Patient). Les journaux n indiquent ni client ni code HTTP.
+- Config faite dans la console : stockée dans MongoDB, PAS dans config/openhim-import.json (à exporter puis fusionner après check-secrets.sh).
+
+---
+
+## 2026-12-13T15:47:32Z - Post-clôture - Tests d isolation HAPI Observation, leçon dans le skill, .gitignore
+
+- Skill openhim-poc, references/pieges.md : 4 lignes ajoutées (priorité des canaux qui se chevauchent, lecture du journal du core, auth Basic des clients, config console absente de config/).
+- scripts/validate.sh, section 4b : graine Observation synthétique créée directement dans HAPI ; client-obs (Basic, mot de passe CLIENT_OBS_PASSWORD dans .env) lit l Observation (200) et est refusé sur Patient (401) ; client-test refusé sur Observation (401). bash -n OK.
+- Exécution : 35 tests, 31 PASS, 0 FAIL, 4 SKIP, 2 WARN. Preuve d isolation : « client-test: GET Observation/1252 refusé » = HTTP 401 (canal HAPI Observation prioritaire). Les tests de client-obs sont SKIP : CLIENT_OBS_PASSWORD n est pas dans .env.
+- .gitignore : ajout de .postman/ et postman/ (non versionnés ; les environnements Postman peuvent contenir des mots de passe).
+- Non fait, en attente de l utilisateur : (1) ajout de CLIENT_OBS_PASSWORD à .env (et de sa clé à .env.example, commande grep refusée par règle de permission) ; (2) export Export/Import de la console, puis fusion dans config/openhim-import.json après check-secrets.sh.
+
+---
+
+## 2026-12-13T18:17:14Z - Post-clôture - Relais OpenMRS -> OpenHIM -> HAPI FHIR : étapes 0 et 4
+
+- Étape 0 (lecture seule, sans jeton) : GET http://127.0.0.1:8081/openmrs/ws/fhir2/R4/metadata = 200 ; FHIR 4.0.1 ; Patient : create/read/update/delete/search ; paramètres _lastUpdated et identifier présents ; conditionalCreate non annoncé par OpenMRS (sans objet : le Conditional Create vise HAPI). Format exact de l identifiant Patient d OpenMRS non vérifié (lecture authentifiée à faire).
+- Étape 4 : écriture de scripts/relay-openmrs-hapi.sh (bash 3.2, python3 -I, auth par stdin de curl, état dans data/relay/ ignoré par Git). bash -n OK ; 4 fonctions Python testées sur un bundle synthétique (fuseaux ramenés en UTC, retrait de id/meta/text, ajout de l identifiant urn:openmrs:patient-uuid, lecture de l id HAPI).
+- Premier --dry-run réel : HTTP 401 sur GET /openmrs/ws/fhir2/R4/Patient via le canal => client-openmrs absent de la console, ou mot de passe différent de CLIENT_OPENMRS_PASSWORD, ou rôle manquant. Rien écrit dans HAPI/OpenMRS. Seul effet : data/relay/map.tsv vide.
+- En attente de l utilisateur : étapes 1 (type d identifiant OpenMRS et compte dédié), 2 (client-openmrs dans la console), 3 (.env.example).
+
+---
+
+## 2026-12-14T14:27:04Z - Post-clôture - Vérification du relais (A), configuration console versionnée (B), commit (C)
+
+- A, relay-openmrs-hapi.sh --dry-run --since 2026-12-13T00:00:00Z : HTTP 401, rien écrit. Cause prouvée (journal du core, 14:15:43Z) : « client-openmrs does not have a basic auth password set ».
+- A, lecture des clients (API) : client-openmrs a les rôles client et openmrs-client, PAS fhir-client (nécessaire pour POST /fhir/Patient). RELAY_IDENTIFIER_TYPE_UUID / RELAY_LOCATION_UUID absents : pas d écriture de l id dans OpenMRS.
+- B, validate.sh : 35 tests, 31 PASS, 0 FAIL, 4 SKIP, 2 WARN. Tests de client-obs toujours SKIP (CLIENT_OBS_PASSWORD absent de .env).
+- B, GET /channels et /clients : réponses dans data/export (600), champs non sensibles extraits, fichiers supprimés. config/openhim-import.json complété : priorités (Observation 4, HAPI FHIR 5, DHIS2 7), canal HAPI Observation, clients client-hapi, client-dhis2, client-openmrs, client-obs, sans mot de passe. Le fichier donne fhir-client à client-openmrs (état voulu, pas encore dans la console).
+- B, POST /metadata/validate sur une copie suffixée -check : 9/9 Valid, rien enregistré. Import réel NON exécuté.
+- B, .env.example : ajout des clés CLIENT_OBS_PASSWORD, RELAY_IDENTIFIER_TYPE_UUID, RELAY_LOCATION_UUID (sans valeur).
+- Refus de permission : cut -d= -f1 .env (commande composée), non relancée.
+- Reste à faire par l utilisateur : mot de passe et rôle fhir-client de client-openmrs dans la console ; CLIENT_OBS_PASSWORD dans .env.
