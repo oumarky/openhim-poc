@@ -511,3 +511,12 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - SKILL.md : description, architecture (clients Basic, service relay), section « Relais OpenMRS -> HAPI » avec le tableau validé / non validé, liste des fichiers.
 - templates/env.example : CLIENT_OBS_PASSWORD et variables RELAY_* (noms seulement). Ajout de scripts/relay-openmrs-hapi.sh (copie identique, bash -n OK) et templates/relay-service.compose.yml (identique au service du compose, 43 lignes).
 - Aucun secret ajouté. Les éléments non testés sont signalés comme tels dans le skill.
+
+---
+
+## 2026-12-18T14:50:00Z - Post-clôture - Retrait de la signature « Co-Authored-By » des commits
+
+- Demande : « je ne veux plsu de ta sigbature de mes commit. retire tout » ; choix B (« Tout nettoyer »). La consigne est enregistrée en mémoire : plus aucune ligne d attribution dans les commits.
+- 2 commits locaux non poussés nettoyés par rebase sur origin/main (contenu identique). 16 autres étaient déjà sur origin/main (e076620).
+- Branche locale main-sans-signature : 20 commits réécrits (git filter-branch, ligne retirée), 0 signature restante, contenus identiques commit par commit (0 différence sur 20), auteurs, dates et sujets conservés. main et origin non modifiés ; AUCUN push.
+- À faire par l utilisateur (CLAUDE.md : pas de git push pour l agent) : git push --force-with-lease origin main-sans-signature:main, puis aligner la branche locale. Conséquence : tous les numéros de commit changent ; les copies existantes du dépôt divergent.
