@@ -1,6 +1,6 @@
 ---
 name: openhim-poc
-description: Installer, valider, sauvegarder et dépanner un POC OpenHIM (core, console, MongoDB) relié à HAPI FHIR, DHIS2 et OpenMRS O3 avec Docker Compose sur Mac Apple Silicon. À utiliser pour toute tâche OpenHIM, canaux/clients, healthchecks Docker, ou démarrage/sauvegarde de cette pile.
+description: Installer, valider, sauvegarder et dépanner un POC OpenHIM (core, console, MongoDB) relié à HAPI FHIR, DHIS2 et OpenMRS O3 avec Docker Compose sur Mac Apple Silicon, y compris le relais automatique OpenMRS → OpenHIM → HAPI. À utiliser pour toute tâche OpenHIM, canaux/clients/rôles, healthchecks Docker, relais de patients, ou démarrage/sauvegarde de cette pile.
 ---
 
 # Skill : POC OpenHIM (Docker, macOS arm64)
@@ -19,7 +19,20 @@ Réponds en français. Les règles du projet de `CLAUDE.md` priment toujours (ac
 8. **Mesurer** : durée de démarrage, latence (médiane sur 20 requêtes), RAM, tests PASS/FAIL, sans jamais inventer une valeur : une valeur non mesurée reste vide.
 
 ## Architecture retenue
-Un seul réseau `openhim-net`, ports hôte tous sur `127.0.0.1`. Canaux : `/fhir/*` → HAPI, `/dhis2/*` → DHIS2, `/openmrs/*` → passerelle OpenMRS. Clients : authentification par jeton `Custom` (pas de basic).
+Un seul réseau `openhim-net`, ports hôte tous sur `127.0.0.1`. Canaux : `/fhir/*` → HAPI, `/dhis2/*` → DHIS2, `/openmrs/*` → passerelle OpenMRS. Clients : jeton `Custom` pour `client-test` ; Basic (activé par défaut dans le core) pour les clients de service comme `client-openmrs` et `client-obs`.
+Service `relay` (profil `relay`) : lit les nouveaux patients d'OpenMRS puis les crée dans HAPI, toutes les 30 s, toujours via les canaux OpenHIM.
+
+## Relais OpenMRS → HAPI (retour d'expérience)
+Flux : `relay` → canal `OpenMRS O3` (rôle `openmrs-client`) → OpenMRS ; puis `relay` → canal `HAPI FHIR` (rôle `fhir-client`) → HAPI. Même client `client-openmrs`, deux rôles.
+
+| Validé (2026-12-18) | Non validé |
+|---|---|
+| Envoi automatique (HTTP 201, id HAPI lu) | Plus de 100 patients en attente |
+| Redémarrage du relais sans doublon | `If-None-Exist` pris isolément |
+| Panne de HAPI : 500, relais `unhealthy`, rattrapage au retour | Propagation des modifications |
+| Healthcheck testé contre trois pannes | Écriture de l'id HAPI dans OpenMRS |
+
+Ordre à suivre : 1) mot de passe Basic et rôles de `client-openmrs` dans la console (par l'utilisateur) ; 2) démarrer le relais ; 3) créer un patient **fictif après** le démarrage ; 4) lire le journal du relais, puis chercher le patient dans HAPI par `identifier=urn:openmrs:patient-uuid|<uuid>` ; 5) tester le redémarrage, puis la panne de HAPI. Détails et pièges : `references/pieges.md`.
 
 ## Interdits (appris en route)
 - Afficher une réponse d'API brute : elle peut contenir un secret (`/metadata` renvoie `customTokenID`). L'écrire dans un fichier `600` et en extraire des champs ciblés.
@@ -29,5 +42,5 @@ Un seul réseau `openhim-net`, ports hôte tous sur `127.0.0.1`. Canaux : `/fhir
 
 ## Fichiers du skill
 - `references/pieges.md` : pièges techniques et leur correction.
-- `scripts/` : `check-secrets.sh`, `lock-versions.sh`, `gen-dhis-conf.sh` (copies ; les versions de travail sont dans `scripts/` du projet).
-- `templates/` : `openhim-import.template.json` (placeholders `__XXX__`, aucun secret), `env.example` (noms de variables seulement).
+- `scripts/` : `check-secrets.sh`, `lock-versions.sh`, `gen-dhis-conf.sh`, `relay-openmrs-hapi.sh` (copies ; les versions de travail sont dans `scripts/` du projet).
+- `templates/` : `openhim-import.template.json` (placeholders `__XXX__`, aucun secret), `env.example` (noms de variables seulement), `relay-service.compose.yml` (service `relay` à insérer dans le compose).

@@ -501,3 +501,13 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - 01:42:08Z, après docker compose --profile hapi start hapi-fhir (prêt en 42 s) : rattrapage automatique, HAPI Patient/1401 (HTTP 201), erreurs 0, relay healthy, 1 exemplaire par patient dans HAPI (3 patients).
 - versions.lock régénéré (python:3.13.18-bookworm ajouté, arm64). check-secrets.sh : OK.
 - Non testé : pagination au-delà de 100 patients ; If-None-Exist isolé ; propagation des modifications (hors périmètre) ; écriture de l id HAPI dans OpenMRS (désactivée).
+
+---
+
+## 2026-12-18T12:03:05Z - Post-clôture - Skill openhim-poc : retour d'expérience du relais
+
+- Demande : « mette a jou le skill pour le retour d'experience ».
+- references/pieges.md : sections « Relais OpenMRS -> OpenHIM -> HAPI », « Service Docker du relais », « Console OpenHIM dans le navigateur » (erreur de connexion = certificat non accepté) ; 4 lignes de méthode (expliquer un flux étape par étape, test de bout en bout en étapes, hook de garde, attente d'outil).
+- SKILL.md : description, architecture (clients Basic, service relay), section « Relais OpenMRS -> HAPI » avec le tableau validé / non validé, liste des fichiers.
+- templates/env.example : CLIENT_OBS_PASSWORD et variables RELAY_* (noms seulement). Ajout de scripts/relay-openmrs-hapi.sh (copie identique, bash -n OK) et templates/relay-service.compose.yml (identique au service du compose, 43 lignes).
+- Aucun secret ajouté. Les éléments non testés sont signalés comme tels dans le skill.

@@ -1,0 +1,48 @@
+# Service « relay » à insérer sous `services:` du docker-compose.yml (aucun secret : références ${...} seulement).
+# Prérequis : service openhim-core (réseau openhim-net), scripts/relay-openmrs-hapi.sh, dossier data/relay créé
+# par start.sh avant Docker, CLIENT_OPENMRS_PASSWORD dans .env, client « client-openmrs » avec mot de passe Basic
+# et rôles openmrs-client + fhir-client dans la console. Ajouter « relay » à la liste des profils des scripts.
+# Contrôles avant le premier up : docker compose config -q puis docker compose --dry-run up (aucun réseau ni volume recréé).
+  relay:
+    image: python:${RELAY_PYTHON_VERSION:-3.13.18-bookworm}   # arm64 vérifié le 2026-12-17
+    container_name: ${COMPOSE_PROJECT_NAME}-relay
+    hostname: relay
+    networks:
+      - openhim-net
+    command: ["bash", "/app/scripts/relay-openmrs-hapi.sh", "--service"]
+    environment:
+      - CLIENT_OPENMRS_PASSWORD=${CLIENT_OPENMRS_PASSWORD:-}
+      - RELAY_CLIENT_ID=${RELAY_CLIENT_ID:-client-openmrs}
+      - RELAY_CHANNEL_URL=http://openhim-core:5000
+      - RELAY_IDENTIFIER_TYPE_UUID=${RELAY_IDENTIFIER_TYPE_UUID:-}
+      - RELAY_LOCATION_UUID=${RELAY_LOCATION_UUID:-}
+    volumes:
+      - ./scripts/relay-openmrs-hapi.sh:/app/scripts/relay-openmrs-hapi.sh:ro
+      - ./data/relay:/app/data/relay
+    user: "${RELAY_UID:-501}:${RELAY_GID:-20}"   # propriétaire de data/relay sur l'hôte
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    depends_on:
+      openhim-core:
+        condition: service_healthy
+    healthcheck:
+      # Sain seulement si un cycle sans erreur date de moins de 2 minutes.
+      test: ["CMD-SHELL", "find /app/data/relay/last-ok -mmin -2 2>/dev/null | grep -q ."]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+    profiles:
+      - relay
