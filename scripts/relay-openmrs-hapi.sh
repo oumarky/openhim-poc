@@ -9,33 +9,38 @@
 #      dans le dossier OpenMRS (si RELAY_IDENTIFIER_TYPE_UUID et RELAY_LOCATION_UUID sont définis)
 # Tout passe par les canaux OpenHIM (port HTTP hôte, 127.0.0.1 uniquement).
 #
-# Usage : bash scripts/relay-openmrs-hapi.sh [--once] [--dry-run] [--since AAAA-MM-JJThh:mm:ssZ] [--interval N]
+# Usage : bash scripts/relay-openmrs-hapi.sh [--once] [--dry-run] [--service] [--since AAAA-MM-JJThh:mm:ssZ] [--interval N]
 #   --dry-run : lit OpenMRS via OpenHIM et affiche des comptes ; n'écrit nulle part (ni HAPI, ni OpenMRS, ni état).
 #   --once    : un seul cycle. Sans option : boucle toutes les 30 s (Ctrl+C pour arrêter).
+#   --service : mode du service Docker « relay » : continue après une erreur (nouvel essai au cycle suivant)
+#               et ne journalise que les cycles utiles.
 #   --since   : repère de départ (sinon : maintenant, donc seulement les NOUVEAUX patients).
 #
-# Variables lues dans .env (jamais affichées) :
+# Variables lues dans l'environnement ou dans .env s'il existe (jamais affichées) :
 #   CLIENT_OPENMRS_PASSWORD     secret : mot de passe Basic du client OpenHIM « client-openmrs »
 #   RELAY_CLIENT_ID             (défaut client-openmrs)
+#   RELAY_CHANNEL_URL           (défaut http://127.0.0.1:$OPENHIM_CHANNEL_HTTP_PORT)
 #   RELAY_IDENTIFIER_TYPE_UUID  UUID du type d'identifiant « HAPI FHIR ID » créé dans OpenMRS (non secret)
 #   RELAY_LOCATION_UUID         UUID d'un lieu OpenMRS (non secret)
 #   OPENHIM_CHANNEL_HTTP_PORT   (défaut 15000)
 #
 # Sécurité : l'authentification passe par stdin de curl (-K -), jamais en argument. Aucune donnée patient
-# ni secret dans les messages. Rien n'est supprimé. Données synthétiques uniquement.
-# Erreur : 2 tentatives par appel, puis le cycle est marqué en erreur et le script s'arrête (code 1).
+# ni secret dans les messages. Rien n'est supprimé côté serveurs. Données synthétiques uniquement.
+# Erreur : 2 tentatives par appel, puis le cycle est marqué en erreur. Le script s'arrête alors (code 1),
+# sauf en mode --service. data/relay/last-ok est daté à chaque cycle sans erreur (healthcheck).
 # Compatible bash 3.2 (macOS).
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; }
 
-ONCE=0; DRY=0; SINCE=""; INTERVAL=30
+ONCE=0; DRY=0; SINCE=""; INTERVAL=30; SERVICE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --once) ONCE=1 ;;
     --dry-run) DRY=1; ONCE=1 ;;
+    --service) SERVICE=1 ;;
     --since) [[ $# -ge 2 ]] || { echo "ERREUR: --since demande une valeur" >&2; exit 2; }; SINCE="$2"; shift ;;
     --interval) [[ $# -ge 2 ]] || { echo "ERREUR: --interval demande une valeur" >&2; exit 2; }; INTERVAL="$2"; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -47,12 +52,12 @@ done
   || { echo "ERREUR: --since doit être au format AAAA-MM-JJThh:mm:ssZ (UTC)" >&2; exit 2; }
 [[ "$INTERVAL" =~ ^[0-9]+$ ]] || { echo "ERREUR: --interval doit être un nombre de secondes" >&2; exit 2; }
 
-[[ -f .env ]] || { echo "ERREUR: .env introuvable" >&2; exit 2; }
-set -a; source .env; set +a
+# Sur l'hôte : .env. Dans le conteneur « relay » : pas de .env, seules les variables utiles sont transmises.
+if [[ -f .env ]]; then set -a; source .env; set +a; fi
 [[ -n "${CLIENT_OPENMRS_PASSWORD:-}" ]] \
-  || { echo "ERREUR: CLIENT_OPENMRS_PASSWORD absent de .env (à ajouter par vous, chmod 600)" >&2; exit 2; }
+  || { echo "ERREUR: CLIENT_OPENMRS_PASSWORD absent (à ajouter par vous dans .env, chmod 600)" >&2; exit 2; }
 
-CHAN="http://127.0.0.1:${OPENHIM_CHANNEL_HTTP_PORT:-15000}"
+CHAN="${RELAY_CHANNEL_URL:-http://127.0.0.1:${OPENHIM_CHANNEL_HTTP_PORT:-15000}}"
 CLIENT_ID="${RELAY_CLIENT_ID:-client-openmrs}"
 AUTH="user = \"${CLIENT_ID}:${CLIENT_OPENMRS_PASSWORD}\""
 TYPE_UUID="${RELAY_IDENTIFIER_TYPE_UUID:-}"
@@ -84,7 +89,7 @@ req2() {
 
 # --- Outils JSON (python3 -I : stdlib seule) ---
 py_parse_bundle() { python3 -I - "$1" <<'PY'
-import json, sys, re, datetime
+import json, sys, re, datetime, urllib.parse
 b = json.load(open(sys.argv[1]))
 def norm(s):
     m = re.match(r'(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?$', s or "")
@@ -97,7 +102,14 @@ def norm(s):
         t = tz[1:].replace(":", "")
         dt -= sign * datetime.timedelta(hours=int(t[:2]), minutes=int(t[2:]))
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-nxt = any(l.get("relation") == "next" for l in b.get("link", []))
+# Page suivante : on ne garde que le chemin et la requête (l'hôte du lien est ignoré, les identifiants
+# ne partent ainsi que vers le canal OpenHIM). « ! » = lien inattendu.
+nxt = ""
+for l in b.get("link", []):
+    if l.get("relation") == "next":
+        u = urllib.parse.urlsplit(l.get("url", ""))
+        nxt = u.path + ("?" + u.query if u.query else "")
+        if not nxt.startswith("/openmrs/") or any(c.isspace() for c in nxt): nxt = "!"
 mx = ""
 for e in b.get("entry", []):
     r = e.get("resource", {})
@@ -106,7 +118,7 @@ for e in b.get("entry", []):
     mx = max(mx, lu)
     print("P\t%s\t%s" % (r.get("id", ""), lu))
 print("M\t%s" % mx)
-print("N\t%d" % (1 if nxt else 0))
+print("N\t%s" % nxt)
 PY
 }
 py_build_body() { python3 -I - "$1" "$2" "$3" <<'PY'
@@ -163,24 +175,36 @@ cycle() {
   SEEN=0; CREATED=0; SYNCED=0; WRITTEN=0; ERRORS=0
   local wm; wm="$(cat "$WMF")"
 
-  req2 GET "$CHAN/openmrs/ws/fhir2/R4/Patient?_lastUpdated=ge${wm}&_count=100" -H 'Accept: application/fhir+json'
-  if [[ "$CODE" != "200" ]]; then log "ERREUR: lecture OpenMRS via OpenHIM : HTTP $CODE (attendu 200)"; ERRORS=$((ERRORS+1)); return; fi
-  cp "$RESP" "$BUNDLE"
-  py_parse_bundle "$BUNDLE" > "$LIST" || { log "ERREUR: réponse OpenMRS illisible (pas du JSON FHIR)"; ERRORS=$((ERRORS+1)); return; }
+  local path="/openmrs/ws/fhir2/R4/Patient?_lastUpdated=ge${wm}&_count=100"
+  local maxlu="" next="" pages=0 kind a b
+  # Toutes les pages du résultat sont lues avant d'avancer le repère.
+  while [[ -n "$path" ]]; do
+    pages=$((pages+1))
+    if [[ "$path" == "!" || "$pages" -gt 100 ]]; then log "ERREUR: pagination OpenMRS inattendue (page $pages)"; ERRORS=$((ERRORS+1)); return; fi
+    req2 GET "$CHAN$path" -g -H 'Accept: application/fhir+json'
+    if [[ "$CODE" != "200" ]]; then log "ERREUR: lecture OpenMRS via OpenHIM : HTTP $CODE (attendu 200)"; ERRORS=$((ERRORS+1)); return; fi
+    cp "$RESP" "$BUNDLE"
+    py_parse_bundle "$BUNDLE" > "$LIST" || { log "ERREUR: réponse OpenMRS illisible (pas du JSON FHIR)"; ERRORS=$((ERRORS+1)); return; }
 
-  local maxlu="" next=0 kind a b
-  while IFS=$'\t' read -r kind a b; do
-    case "$kind" in
-      M) maxlu="$a" ;;
-      N) next="$a" ;;
-      P) process_patient "$a" ;;
-    esac
-  done < "$LIST"
+    next=""
+    while IFS=$'\t' read -r kind a b; do
+      case "$kind" in
+        M) if [[ "$a" > "$maxlu" ]]; then maxlu="$a"; fi ;;
+        N) next="$a" ;;
+        P) process_patient "$a" ;;
+      esac
+    done < "$LIST"
+    path="$next"
+  done
 
-  [[ "$next" == "1" ]] && log "ATTENTION: plus de 100 patients modifiés depuis le repère ; les suivants viendront au cycle d'après (relancer avec --since si besoin)."
-  log "cycle: $SEEN patient(s) vu(s) depuis $wm | créés dans HAPI: $CREATED | déjà synchronisés: $SYNCED | identifiants écrits dans OpenMRS: $WRITTEN | erreurs: $ERRORS$([[ $DRY == 1 ]] && echo ' (dry-run : rien écrit)')"
+  if [[ "$SERVICE" == "0" || $((CREATED+WRITTEN+ERRORS)) -gt 0 ]]; then
+    log "cycle: $SEEN patient(s) vu(s) depuis $wm | créés dans HAPI: $CREATED | déjà synchronisés: $SYNCED | identifiants écrits dans OpenMRS: $WRITTEN | erreurs: $ERRORS$([[ $DRY == 1 ]] && echo ' (dry-run : rien écrit)')"
+  fi
 
-  if [[ "$DRY" == "0" && "$ERRORS" == "0" && "$next" == "0" && -n "$maxlu" ]]; then echo "$maxlu" > "$WMF"; fi
+  if [[ "$DRY" == "0" && "$ERRORS" == "0" ]]; then
+    if [[ -n "$maxlu" ]]; then echo "$maxlu" > "$WMF"; fi
+    touch "$STATE/last-ok"
+  fi
 }
 
 process_patient() {
@@ -236,9 +260,11 @@ else
 fi
 
 log "relais démarré : canal $CHAN, client $CLIENT_ID, écriture de l'id dans OpenMRS: $([[ $WRITEBACK == 1 ]] && echo oui || echo 'non (RELAY_IDENTIFIER_TYPE_UUID / RELAY_LOCATION_UUID absents)'), mode: $([[ $DRY == 1 ]] && echo dry-run || echo réel)"
+# Un témoin laissé par un démarrage précédent ne doit pas faire paraître le service sain.
+[[ "$DRY" == "1" ]] || rm -f "$STATE/last-ok"
 while true; do
   cycle
-  if [[ "$ERRORS" != "0" ]]; then log "arrêt : erreur (les erreurs serveur ont été rejouées une fois). Voir les messages ci-dessus."; exit 1; fi
+  if [[ "$ERRORS" != "0" && "$SERVICE" == "0" ]]; then log "arrêt : erreur (les erreurs serveur ont été rejouées une fois). Voir les messages ci-dessus."; exit 1; fi
   [[ "$ONCE" == "1" ]] && break
   sleep "$INTERVAL"
 done

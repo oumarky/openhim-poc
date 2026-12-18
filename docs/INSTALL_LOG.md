@@ -480,3 +480,24 @@ Format : horodatage UTC ISO (`date -u +%Y-%m-%dT%H:%M:%SZ`), phase, commande, bu
 - B, .env.example : ajout des clés CLIENT_OBS_PASSWORD, RELAY_IDENTIFIER_TYPE_UUID, RELAY_LOCATION_UUID (sans valeur).
 - Refus de permission : cut -d= -f1 .env (commande composée), non relancée.
 - Reste à faire par l utilisateur : mot de passe et rôle fhir-client de client-openmrs dans la console ; CLIENT_OBS_PASSWORD dans .env.
+
+---
+
+## 2026-12-17T00:32:10Z - Post-clôture - Relais automatique : service Docker « relay » (test de bout en bout non fait)
+
+- But (plan validé, « Start the plan ») : envoyer seul les nouveaux patients OpenMRS vers HAPI via OpenHIM, toutes les 30 s.
+- scripts/relay-openmrs-hapi.sh : option --service (continue après erreur), .env facultatif, RELAY_CHANNEL_URL, témoin data/relay/last-ok. Correction du blocage au-delà de 100 patients (pages « next » suivies, chemin seul, hôte ignoré). bash -n OK ; pagination NON testée.
+- docker-compose.yml : service relay (profil relay, python:3.13.18-bookworm, UID 501, lecture seule, cap_drop ALL, sans port). scripts/lib.sh et start.sh : profil relay, inclus par défaut. .env.example : 3 lignes en commentaire. LISEZMOI.md : section relais.
+- Contrôles : manifeste arm64 OK ; image téléchargée (Docker Hub), curl/python3/find présents ; config -q OK ; --dry-run up : seul le conteneur relay est créé, aucun réseau ni volume recréé.
+- 00:58:23Z, --dry-run : HTTP 401. Cause prouvée (journal du core) : « client-openmrs does not have a basic auth password set ».
+- 00:58:36Z, bash scripts/start.sh --no-wait core hapi openmrs relay : relay démarré, unhealthy après 150 s (401 à chaque cycle) : le healthcheck détecte la panne. Repère de départ : 2026-12-17T00:58:36Z.
+- Reste à faire par l utilisateur : mot de passe Basic (celui de CLIENT_OPENMRS_PASSWORD) et rôle fhir-client sur client-openmrs dans la console.
+- Reste ensuite : passage à healthy, patient fictif, panne HAPI, redémarrage sans doublon, commit local.
+- 01:24:11Z, après réglage de client-openmrs par l utilisateur dans la console : relay healthy, lecture OpenMRS via OpenHIM réussie (plus de 401). Rôle fhir-client non encore prouvé (aucun POST vers HAPI à ce stade).
+- 01:31Z : premier patient créé non envoyé ; dry-run : 3 patients modifiés entre 00:45Z et 00:53Z, avant le repère 00:58:36Z (comportement attendu, non rattrapés).
+- 21:58:16Z et 22:01:19Z : envoi automatique réussi, HAPI Patient/1353 et Patient/1354 (HTTP 201 via OpenHIM). Rôle fhir-client prouvé.
+- 22:04:41Z, docker compose --profile relay restart relay : healthy, map.tsv inchangée (2 lignes), 1 exemplaire de chaque patient dans HAPI (aucun doublon).
+- 2026-12-18T01:31:22Z, docker compose --profile hapi stop hapi-fhir : HAPI arrêté ; patient fictif créé dans OpenMRS ; relais : « POST /fhir/Patient : HTTP 500 » à chaque cycle (30 s), repère non avancé, relay unhealthy (le healthcheck détecte la panne).
+- 01:42:08Z, après docker compose --profile hapi start hapi-fhir (prêt en 42 s) : rattrapage automatique, HAPI Patient/1401 (HTTP 201), erreurs 0, relay healthy, 1 exemplaire par patient dans HAPI (3 patients).
+- versions.lock régénéré (python:3.13.18-bookworm ajouté, arm64). check-secrets.sh : OK.
+- Non testé : pagination au-delà de 100 patients ; If-None-Exist isolé ; propagation des modifications (hors périmètre) ; écriture de l id HAPI dans OpenMRS (désactivée).

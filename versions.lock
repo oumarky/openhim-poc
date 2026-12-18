@@ -1,6 +1,6 @@
 # versions.lock - images réellement utilisées, verrouillées par digest
-# Généré le 2026-12-09T20:28:46Z par scripts/lock-versions.sh
-# Hôte : arm64 (Apple Silicon = linux/arm64) ; Docker 29.7.2 ; Compose 5.5.0
+# Généré le 2026-12-18T01:43:15Z par scripts/lock-versions.sh
+# Hôte : arm64 (Apple Silicon = linux/arm64) ; Docker 29.10.1 ; Compose 5.8.1
 # Format : <dépôt>@<digest>   # <tag> ; architecture
 # Utilisation : remplacer l'image du compose par <dépôt>@<digest> pour une réinstallation identique.
 busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec   # 1.37 ; arm64 natif
@@ -14,3 +14,4 @@ openmrs/openmrs-reference-application-3-backend@sha256:5b9f55157ac82a4e191b5f0ca
 openmrs/openmrs-reference-application-3-frontend@sha256:78a9b545684947c44791caeab0add097fac4621c6e8cc5a592f1b99de71a3a74   # 3.9.x ; arm64 natif
 openmrs/openmrs-reference-application-3-gateway@sha256:c16596a419e85e4970d7692464935b308bd8619805b06b8a73d76bd6ece5cc6d   # 3.9.x ; arm64 natif
 postgis/postgis@sha256:3f4a5d48e0be9580ed70ed618cd039ce57bbb2dd113053d3836e28513f1f87cd   # 15-3.4 ; PAS de manifeste arm64 : exécuté en émulation amd64
+python@sha256:24350ce1cdf71fde4eb3d42047cb2e822b461d9ec32308138e0fec7d450c4135   # 3.13.18-bookworm ; arm64 natif

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
 # OpenHIM POC - Démarrage de la stack et attente que TOUS les services soient prêts
-# Usage : ./scripts/start.sh [--no-wait] [core|hapi|dhis2|openmrs ...]
-#   sans profil : tout (OpenHIM + HAPI + DHIS2 + OpenMRS) ; « core » : OpenHIM seul
+# Usage : ./scripts/start.sh [--no-wait] [core|hapi|dhis2|openmrs|relay ...]
+#   sans profil : tout (OpenHIM + HAPI + DHIS2 + OpenMRS + relais) ; « core » : OpenHIM seul
 # Variable : START_TIMEOUT (secondes, défaut 900)
 # Idempotent : relançable sans effet si la stack tourne déjà.
 # « Prêt » = healthcheck healthy (core, console, DHIS2, OpenMRS...) ; HAPI (image sans
@@ -30,6 +30,9 @@ docker compose $PFLAGS config -q || die "docker-compose.yml invalide"
 
 # DHIS2 lit /opt/dhis2/dhis.conf : généré depuis .env s'il manque (fichier 600, hors Git)
 case "$PFLAGS" in *dhis2*) [[ -f config/dhis.conf ]] || { info "config/dhis.conf absent : génération"; ./scripts/gen-dhis-conf.sh; } ;; esac
+
+# État du relais : à créer avant Docker pour qu'il appartienne à l'utilisateur courant.
+case "$PFLAGS" in *relay*) mkdir -p data/relay ;; esac
 
 T0="$(date +%s)"
 docker compose $PFLAGS up -d

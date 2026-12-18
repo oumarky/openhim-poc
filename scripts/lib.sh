@@ -28,7 +28,7 @@ load_env() {
   set -a; source .env; set +a
 }
 
-ALL_PROFILES="hapi dhis2 openmrs"
+ALL_PROFILES="hapi dhis2 openmrs relay"
 
 # build_flags [profil...] : remplit PFLAGS ("--profile x --profile y").
 # Sans argument : tous les profils. « core » : aucun profil (OpenHIM + MongoDB seulement).
@@ -38,8 +38,8 @@ build_flags() {
   for p in $list; do
     case "$p" in
       core) ;;
-      hapi|dhis2|openmrs) PFLAGS="$PFLAGS --profile $p" ;;
-      *) die "profil inconnu : $p (valeurs : core hapi dhis2 openmrs)" ;;
+      hapi|dhis2|openmrs|relay) PFLAGS="$PFLAGS --profile $p" ;;
+      *) die "profil inconnu : $p (valeurs : core hapi dhis2 openmrs relay)" ;;
     esac
   done
 }

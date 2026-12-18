@@ -24,6 +24,12 @@
 ## Reprise après une interruption
 Relancez `claude --continue` dans le même dossier, ou `claude` puis : « Reprends à la dernière phase validée d'après docs/INSTALL_LOG.md ».
 
+## Relais automatique OpenMRS → HAPI FHIR
+- Démarrage : `bash scripts/start.sh core hapi openmrs relay`. Le service `relay` envoie les nouveaux patients toutes les 30 s.
+- Prérequis (console OpenHIM) : `client-openmrs` avec le mot de passe Basic égal à `CLIENT_OPENMRS_PASSWORD` de `.env`, et les rôles `openmrs-client` et `fhir-client`.
+- Suivi : `docker compose --profile relay logs -f relay`. L'état `healthy` indique un cycle réussi dans les 2 dernières minutes.
+- Seules les créations sont envoyées, pas les modifications. Données synthétiques uniquement.
+
 ## Ce que vous faites vous-même
 - Le premier login OpenHIM et le changement de mot de passe, dans votre navigateur.
 - `scripts/reset.sh`, toute suppression de volume et tout `sudo`, dans votre terminal.
